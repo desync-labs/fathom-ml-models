@@ -1,6 +1,17 @@
 Before starting, install miniconda on your machine:
 https://docs.anaconda.com/free/miniconda/index.html
 
+Also, install docker and run this command to create and run Postgres DB:
+```
+docker run -d \
+  --name fathom_postgres \
+  -e POSTGRES_DB=postgres \
+  -e POSTGRES_USER=dev \
+  -e POSTGRES_PASSWORD=default \
+  -p 5430:5432 \
+postgres:16.2
+```
+
 To unpack conda environment:
 ```
 conda env create --prefix ./env --file conda_env.yml
@@ -11,10 +22,21 @@ conda activate ./env
 ```
 To run DEV:
 ```
-uvicorn main:app --reload --port 8001
+uvicorn app.main:app --reload --port 8001
 ```
 
 To run PROD:
 ```
-uvicorn main:app --host 0.0.0.0 --port 8001
+uvicorn app.main:app --host 0.0.0.0 --port 8001
+```
+
+# Other
+To check the usage for Coingecko API:
+https://docs.coingecko.com/reference/api-usage
+
+Check `alembic/README.md` for database migration instructions.
+
+When adding dependencies, run the following command to update `dependenciex.txt` file:
+```
+conda list --export > requirements.txt
 ```

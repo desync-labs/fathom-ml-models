@@ -1,12 +1,18 @@
 import os
 from dotenv import load_dotenv
-from fastapi import FastAPI
+from fastapi import FastAPI, Depends
+from sqlalchemy.orm import Session
+from app import models, database
 
 # Import env variables
 load_dotenv("./.env")
 
 # Create an instance of the FastAPI class
 app = FastAPI()
+
+@app.on_event("startup")
+def on_startup():
+    database.Base.metadata.create_all(bind=database.engine)
 
 # Endpoints
 @app.get("/")
@@ -16,3 +22,5 @@ async def read_root():
 @app.get("/version")
 async def read_root():
     return {"version": os.environ["VERSION"]}
+
+

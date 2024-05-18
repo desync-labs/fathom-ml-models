@@ -1,0 +1,11 @@
+Generic single-database configuration.
+
+To generate migration scripts:
+```
+alembic revision --autogenerate -m "Initial migration"
+```
+
+To run the generated script in the database:
+```
+alembic upgrade head
+```
