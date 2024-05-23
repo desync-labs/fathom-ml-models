@@ -4,13 +4,23 @@ from datetime import datetime, timedelta, UTC
 import requests
 import math
 from sqlalchemy.orm import Session
-from models import DataCGCoinsMarketChart1h, Logs
+from app.models import DataCGCoinsMarketChart1h, Logs, DataWorkers
 import os
 from dotenv import load_dotenv
-from database import SessionLocal
+from app.database import SessionLocal
 import traceback
 
 load_dotenv()
+
+WORKER_NAME = "1_coingecko_historic"
+WORKER_INTERVAL = "1 hour"
+WORKER_METADATA = {
+    "name": WORKER_NAME,
+    "interval": WORKER_INTERVAL,
+    "source": "Coingecko",
+    "url": "https://pro-api.coingecko.com/api/v3/coins/.../market_chart?vs_currency=usd",
+    "description": "Retrieves hourly market data for an asset (price, market cap, 24-h volume). Manually processing last-day data so it fits 1-hour time series, since it is 5-min for the last day. More: https://docs.coingecko.com/reference/coins-id-market-chart"
+    }
 
 COINGECKO_IDS = {
     "XDC-USD": "xdce-crowd-sale",
@@ -98,7 +108,7 @@ def retrieve_data(asset_pair):
         print(f"Fetched and stored {added_records} data points for {asset_pair} for the past {days_since_last_record} days.")
         log_entry = Logs(
             type="INFO",
-            emitter="scheduler",
+            emitter=WORKER_NAME,
             message=f"Fetched and stored {added_records} data points for {asset_pair} for the past {days_since_last_record} days."
         )
         session.add(log_entry)
@@ -108,8 +118,46 @@ def retrieve_data(asset_pair):
         traceback.print_exc()
         log_entry = Logs(
             type="ERROR",
-            emitter="scheduler",
+            emitter=WORKER_NAME,
             message=f"An error occurred ({asset_pair}): {str(e)}"
+        )
+        session.add(log_entry)
+        session.commit()
+    finally:
+        session.close()
+    print(f"{WORKER_NAME}: Scheduled task running at {datetime.now()}")
+
+
+# Function to be scheduled
+def scheduled_task():
+    try:
+        # retrieving the data
+        retrieve_data("XDC-USD")
+        retrieve_data("BTC-USD")
+        retrieve_data("ETH-USD")
+        retrieve_data("SOL-USD")
+
+        # Update the last_ran_at time for the worker
+        session = SessionLocal()
+        worker_record = session.query(DataWorkers).filter_by(name=WORKER_NAME).first()
+        if worker_record:
+            worker_record.last_ran_at = datetime.now(UTC)
+            worker_record.active = True
+            log_entry = Logs(
+                type="INFO",
+                emitter=WORKER_NAME,
+                message="Updated last_ran_at"
+            )
+            session.add(log_entry)
+            session.commit()
+            print(f"{WORKER_NAME}: Updated last_ran_at for worker")
+    except Exception as e:
+        session.rollback()
+        print(f"{WORKER_NAME}: An error occurred while running scheduled task: {e}")
+        log_entry = Logs(
+            type="ERROR",
+            emitter=WORKER_NAME,
+            message=f"An error occurred while running scheduled task: {str(e)}"
         )
         session.add(log_entry)
         session.commit()
@@ -118,20 +166,54 @@ def retrieve_data(asset_pair):
     print(f"Scheduled task running at {datetime.now()}")
 
 
-# Function to be scheduled
-def scheduled_task():
-    retrieve_data("XDC-USD")
-    retrieve_data("BTC-USD")
-    retrieve_data("ETH-USD")
-    retrieve_data("SOL-USD")
+def check_and_create_worker():
+    session = SessionLocal()
+    
+    try:
+        record = session.query(DataWorkers).filter_by(name=WORKER_NAME).first()
+        
+        if record is None:
+            new_record = DataWorkers(
+                name=WORKER_NAME,
+                active=True,
+                last_ran_at=None,
+                interval=WORKER_INTERVAL,
+                metadata_json=WORKER_METADATA
+            )
+            session.add(new_record)
+            log_entry = Logs(
+                type="INFO",
+                emitter=WORKER_NAME,
+                message=f"Worker created in the db."
+            )
+            session.add(log_entry)
+            session.commit()
+            print(f"Worker {WORKER_NAME} created in the db.")
+    
+    except Exception as e:
+        session.rollback()
+        log_entry = Logs(
+            type="ERROR",
+            emitter=WORKER_NAME,
+            message=f"An error occurred: {str(e)}"
+        )
+        session.add(log_entry)
+        session.commit()
+        print(f"{WORKER_NAME}: An error occurred: {e}")
+    
+    finally:
+        session.close()
 
 # Create an instance of the APScheduler scheduler
 scheduler = BlockingScheduler()
 
 # Schedule the task to run every hour
-scheduler.add_job(scheduled_task, IntervalTrigger(hours=1))
+scheduler.add_job(scheduled_task, IntervalTrigger(seconds=10))
+
 
 if __name__ == "__main__":
+    check_and_create_worker()
+    
     print("Starting data retrieving scheduler...")
     try:
         scheduler.start()

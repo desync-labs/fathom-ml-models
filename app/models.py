@@ -1,5 +1,5 @@
-from sqlalchemy import Column, Integer, String, Float, DateTime
-from database import Base
+from sqlalchemy import Column, Integer, String, Float, DateTime, Boolean, JSON
+from app.database import Base
 from datetime import datetime
 
 class DataCGCoinsMarketChart1h(Base):
@@ -21,3 +21,13 @@ class Logs(Base):
     type = Column(String, nullable=False)
     emitter = Column(String, nullable=False)
     message = Column(String, nullable=False)
+
+class DataWorkers(Base):
+    __tablename__ = 'data_workers'
+
+    id = Column(Integer, primary_key=True, index=True)
+    name = Column(String, nullable=False)
+    active = Column(Boolean, nullable=False)
+    last_ran_at = Column(DateTime, nullable=True, default=None)
+    interval = Column(String, nullable=True)
+    metadata_json = Column(JSON, nullable=True)

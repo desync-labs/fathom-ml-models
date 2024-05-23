@@ -44,3 +44,8 @@ Also, run this command to generate a new `conda_env.yml` file (provide absolute 
 ```
 conda env export --prefix /Users/.../fathom-ml-models/env > conda_env.yml
 ```
+
+To run scheduler for pulling data:
+```
+python -m app.data_workers.1_coingecko_historic
+```
