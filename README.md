@@ -40,3 +40,7 @@ When adding dependencies, run the following command to update `dependenciex.txt`
 ```
 conda list --export > requirements.txt
 ```
+Also, run this command to generate a new `conda_env.yml` file (provide absolute path to the env folder in this project):
+```
+conda env export --prefix /Users/.../fathom-ml-models/env > conda_env.yml
+```

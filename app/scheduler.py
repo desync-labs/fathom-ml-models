@@ -1,0 +1,139 @@
+from apscheduler.schedulers.blocking import BlockingScheduler
+from apscheduler.triggers.interval import IntervalTrigger
+from datetime import datetime, timedelta, UTC
+import requests
+import math
+from sqlalchemy.orm import Session
+from models import DataCGCoinsMarketChart1h, Logs
+import os
+from dotenv import load_dotenv
+from database import SessionLocal
+import traceback
+
+load_dotenv()
+
+COINGECKO_IDS = {
+    "XDC-USD": "xdce-crowd-sale",
+    "BTC-USD": "bitcoin",
+    "ETH-USD": "ethereum",
+    "SOL-USD": "solana",
+}
+
+def get_last_record_time(session: Session, asset_pair):
+    last_record = session.query(DataCGCoinsMarketChart1h).filter(DataCGCoinsMarketChart1h.pair == asset_pair).order_by(DataCGCoinsMarketChart1h.time.desc()).first()
+    if last_record and last_record.time:
+        return last_record.time.replace(tzinfo=UTC)
+    return None
+
+def fetch_data_from_api(days, asset_pair):
+    url = f"https://pro-api.coingecko.com/api/v3/coins/{COINGECKO_IDS[asset_pair]}/market_chart?vs_currency=usd&days={days}"
+    headers = {
+        "accept": "application/json",
+        "x-cg-pro-api-key": os.getenv('COINGECKO_API')
+    }
+    response = requests.get(url, headers=headers)
+    return response.json()
+
+def process_and_store_data(session: Session, asset_pair, data, last_time):
+    earliest_per_hour = {}
+
+    # We should record only those price points that came later than the next hour of the last record
+    last_time_hour_later = None
+    if last_time:
+        timestamp = last_time.replace(minute=0, second=0, microsecond=0)
+        last_time_hour_later = timestamp + timedelta(hours=1)
+        last_time_hour_later = int(last_time_hour_later.timestamp() * 1000)
+
+    # Populate the dictionary with the earliest timestamp per hour
+    for point in data['prices']:
+        timestamp = datetime.fromtimestamp(point[0] / 1000, UTC)
+        hour = timestamp.replace(minute=0, second=0, microsecond=0)
+        hour = int(hour.timestamp() * 1000)
+        
+        # to avoid duplicates, we are not recording those records that are before last_time
+        if (not last_time) or (point[0] >= last_time_hour_later):
+            if hour not in earliest_per_hour or point[0] < earliest_per_hour[hour]:
+                earliest_per_hour[hour] = point[0]
+
+    added_records = 0
+
+    # Process and store the data
+    for point in data['prices']:
+        timestamp = datetime.fromtimestamp(point[0] / 1000, UTC)
+        hour = timestamp.replace(minute=0, second=0, microsecond=0)
+        hour = int(hour.timestamp() * 1000)
+
+        if hour in earliest_per_hour and point[0] == earliest_per_hour[hour]:
+            price = point[1]
+            mcap = next((item[1] for item in data['market_caps'] if item[0] == point[0]), None)
+            volume = next((item[1] for item in data['total_volumes'] if item[0] == point[0]), None)
+
+            if not session.query(DataCGCoinsMarketChart1h).filter_by(time=timestamp).first():
+                new_record = DataCGCoinsMarketChart1h(
+                    pair=asset_pair,
+                    time=timestamp,
+                    price=price,
+                    mcap=mcap,
+                    volume=volume,
+                    updated_at=datetime.now(UTC)
+                )
+                session.add(new_record)
+                session.commit()
+                added_records = added_records + 1
+    
+    return added_records
+
+def retrieve_data(asset_pair):
+    session = SessionLocal()
+    try:
+        last_time = get_last_record_time(session, asset_pair)
+        if last_time:
+            days_since_last_record = math.ceil((datetime.now(UTC) - last_time).total_seconds() / 86400)
+        else:
+            days_since_last_record = 90
+
+        data = fetch_data_from_api(days_since_last_record, asset_pair)
+        added_records = process_and_store_data(session, asset_pair, data, last_time)
+        
+        print(f"Fetched and stored {added_records} data points for {asset_pair} for the past {days_since_last_record} days.")
+        log_entry = Logs(
+            type="INFO",
+            emitter="scheduler",
+            message=f"Fetched and stored {added_records} data points for {asset_pair} for the past {days_since_last_record} days."
+        )
+        session.add(log_entry)
+        session.commit()
+    except Exception as e:
+        print(f"An error occurred ({asset_pair}): {e}")
+        traceback.print_exc()
+        log_entry = Logs(
+            type="ERROR",
+            emitter="scheduler",
+            message=f"An error occurred ({asset_pair}): {str(e)}"
+        )
+        session.add(log_entry)
+        session.commit()
+    finally:
+        session.close()
+    print(f"Scheduled task running at {datetime.now()}")
+
+
+# Function to be scheduled
+def scheduled_task():
+    retrieve_data("XDC-USD")
+    retrieve_data("BTC-USD")
+    retrieve_data("ETH-USD")
+    retrieve_data("SOL-USD")
+
+# Create an instance of the APScheduler scheduler
+scheduler = BlockingScheduler()
+
+# Schedule the task to run every hour
+scheduler.add_job(scheduled_task, IntervalTrigger(hours=1))
+
+if __name__ == "__main__":
+    print("Starting data retrieving scheduler...")
+    try:
+        scheduler.start()
+    except (KeyboardInterrupt, SystemExit):
+        pass
