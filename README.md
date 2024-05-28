@@ -49,3 +49,8 @@ To run scheduler for pulling data:
 ```
 python -m app.data_workers.1_coingecko_historic
 ```
+
+To run scheduler for model training:
+```
+python -m app.ml_models.prod.01_rfr_12h
+```
