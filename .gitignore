@@ -162,3 +162,7 @@ cython_debug/
 # saved models
 app/ml_models/dev/data
 app/ml_models/prod/data
+
+#MLFlow
+mlartifacts/
+mlruns/

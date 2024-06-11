@@ -19,6 +19,8 @@ from apscheduler.triggers.interval import IntervalTrigger
 from apscheduler.schedulers.blocking import BlockingScheduler
 from app.models import Logs, Models, ModelTrainings, DataCGCoinsMarketChart1h
 from datetime import datetime, UTC
+import mlflow
+from mlflow.models import infer_signature
 
 sys.path.append(os.path.abspath(os.path.join('..', '..', '..')))
 from app.database import SessionLocal
@@ -32,10 +34,20 @@ METADATA = {
     "input": "Last 12 hours of hourly data of XDC price and 24-volume.",
     "output": "Predicted XDC price in the next hour."
 }
+
+MODEL_DESCRIPTION = "Predicting XDC price for the next hour from the last 12 hours (hourly) market data."
+INPUT_DESCRIPTION = "Last 12 hours of hourly data of XDC price and 24-volume."
+OUTPUT_DESCRIPTION = "Predicted XDC price in the next hour."
+
+SOURCE_NAME = "data_cg_coins_market_chart_1h"
+SOURCE_COLUMNS = ["Time", "Price", "24h_Volume"]
+
 TRAIN_SET_RATIO = 0.9
-LAGS = 12
+LAGS = 3
 
 np.random.seed(42)
+
+mlflow.set_tracking_uri(uri=os.getenv('MLFLOW_URL'))
 
 ## 1. Loading the data
 def load_data_from_db(pair):
@@ -165,7 +177,48 @@ def model_eval(model, X_test_scaled, y_test):
     # Print results
     print(f"{MODEL_NAME}: MSE - {mse:.8f}; MAE - {mae:.8f}; RMSE - {rmse:.8f}; MAPE - {mape:.2f}%; R2 - {r2 * 100:.2f}%")
 
-    return mse, mae, rmse, mape, r2
+    return mse, mae, rmse, mape, r2, y_pred
+
+## 5. Logging to MLFlow
+def logging(model, mse, mae, rmse, mape, r2, X_train_scaled, y_pred, data_from, data_to):
+    with mlflow.start_run():
+        # Set tags
+        mlflow.set_tag("Model name", MODEL_NAME)
+        mlflow.set_tag("Model description", MODEL_DESCRIPTION)
+        mlflow.set_tag("Model type", MODEL_TYPE)
+        mlflow.set_tag("Lags", LAGS)
+        mlflow.set_tag("Input description", INPUT_DESCRIPTION)
+        mlflow.set_tag("Output description", OUTPUT_DESCRIPTION)
+        mlflow.set_tag("Train data ratio", TRAIN_SET_RATIO)
+        mlflow.set_tag("Train interval", RETRAIN_INTERVAL)
+        mlflow.set_tag("Source data name", SOURCE_NAME)
+        mlflow.set_tag("Source data columns", SOURCE_COLUMNS)
+        mlflow.set_tag("Source data time form", data_from)
+        mlflow.set_tag("Source data time to", data_to)
+        
+        # Log parameters
+        params = model.get_params()
+        mlflow.log_params(params)
+        
+        # Log metrics
+        mlflow.log_metric("mse", mse)
+        mlflow.log_metric("mae", mae)
+        mlflow.log_metric("rmse", rmse)
+        mlflow.log_metric("mape", mape)
+        mlflow.log_metric("r2", r2)
+        
+        # Log the model
+        signature = infer_signature(X_train_scaled, y_pred)
+        model_info = mlflow.sklearn.log_model(
+        sk_model=model,
+        artifact_path="random_forest_model",
+        signature=signature,
+        input_example=X_train_scaled,
+        registered_model_name=MODEL_NAME,
+        )
+        
+        # Print the run ID
+        print(f"Logged data and model in run {mlflow.active_run().info.run_id}")
 
 ## 5. Saving the model
 def model_saving(model):
@@ -225,7 +278,21 @@ def scheduled_task(model_db_id):
     model, training_start_time, training_end_time = training_model(X_train_scaled, y_train)
 
     # testing the model
-    mse, mae, rmse, mape, r2 = model_eval(model, X_test_scaled, y_test)
+    mse, mae, rmse, mape, r2, y_pred = model_eval(model, X_test_scaled, y_test)
+
+    # logging
+    logging(
+        model, 
+        mse, 
+        mae, 
+        rmse, 
+        mape, 
+        r2, 
+        X_train_scaled, 
+        y_pred, 
+        df.index.min().isoformat(), 
+        df.index.max().isoformat()
+    )
 
     # saving the model in the directory for future reusal
     model_saving(model)

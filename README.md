@@ -38,11 +38,16 @@ Check `alembic/README.md` for database migration instructions.
 
 When adding dependencies, run the following command to update `dependenciex.txt` file:
 ```
-conda list --export > requirements.txt
+conda env export --prefix ./env --no-builds > conda_env.yml
 ```
 Also, run this command to generate a new `conda_env.yml` file (provide absolute path to the env folder in this project):
 ```
-conda env export --prefix /Users/.../fathom-ml-models/env > conda_env.yml
+conda list --export > requirements.txt
+```
+
+And then to create a conda environment out of a yml file run the following:
+```
+conda env create --prefix ./env --file conda_env.yml
 ```
 
 To run scheduler for pulling data:
@@ -53,4 +58,9 @@ python -m app.data_workers.1_coingecko_historic
 To run scheduler for model training:
 ```
 python -m app.ml_models.prod.01_rfr_12h
+```
+
+To run MLFlow:
+```
+mlflow server --host 127.0.0.1 --port 5555
 ```
