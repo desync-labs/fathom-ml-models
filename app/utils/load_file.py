@@ -1,42 +1,41 @@
 import os
-import pickle
+import mlflow.sklearn
+import joblib
 
-def load_scaler(model_name):
-    # Load the scaler from the "data" directory
-    directory = f"./app/ml_models/prod/data/{model_name}"
-    scaler_filename = f"{directory}/scaler.pkl"
+mlflow.set_tracking_uri(uri=os.getenv('MLFLOW_URL'))
+        
+def load_model_mlflow(model_name):
+    # Load model from the moelflow
+    model_uri = f"models:/{model_name}/latest"
 
-    # Check if the directory exists
-    if not os.path.exists(directory):
-        print(f"Directory '{directory}' does not exist.")
-    else:
-        # Check if the scaler file exists
-        if not os.path.isfile(scaler_filename):
-            print(f"Scaler file '{scaler_filename}' does not exist.")
-        else:
-            # Load the scaler from the "data" directory
-            with open(scaler_filename, 'rb') as scaler_file:
-                loaded_scaler = pickle.load(scaler_file)
+    # Load the model
+    model = mlflow.sklearn.load_model(model_uri)
 
-            print("Scaler loaded successfully.")
-            return loaded_scaler
+    if not model:
+        print(f"Model '{model_name}' does not exist.")
+        return None
 
-def load_model(model_name):
-    # Load model from the "data" directory
-    directory = f"./app/ml_models/prod/data/{model_name}"
-    model_filename = f"{directory}/model.pkl"
+    print("Model loaded successfully")
+    
+    return model
 
-    # Check if the directory exists
-    if not os.path.exists(directory):
-        print(f"Directory '{directory}' does not exist.")
-    else:
-        # Check if the model file exists
-        if not os.path.isfile(model_filename):
-            print(f"Model file '{model_filename}' does not exist.")
-        else:
-            # Load the model from the file
-            with open(model_filename, 'rb') as model_file:
-                loaded_model = pickle.load(model_file)
-            
-            print("Model loaded successfully.")
-            return loaded_model
+def load_scaler_mlflow(model_name):
+    # loading the scaler
+    client = mlflow.tracking.MlflowClient()
+
+    # Get latest model version and associated run ID
+    model_version_details = client.get_latest_versions(model_name, stages=["None"])[0]
+    run_id = model_version_details.run_id
+
+    # Path to scaler in artifacts
+    artifact_path = "scaler/scaler.joblib"
+
+    # Download scaler artifact
+    scaler_uri = client.download_artifacts(run_id, artifact_path)
+
+    # Load the scaler
+    scaler_loaded = joblib.load(scaler_uri)
+
+    print("Scaler loaded successfully.")
+    
+    return scaler_loaded

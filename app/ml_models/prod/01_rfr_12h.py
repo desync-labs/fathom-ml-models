@@ -17,10 +17,11 @@ from sklearn.metrics import mean_squared_error, mean_absolute_error
 import pickle
 from apscheduler.triggers.interval import IntervalTrigger
 from apscheduler.schedulers.blocking import BlockingScheduler
-from app.models import Logs, Models, ModelTrainings, DataCGCoinsMarketChart1h
+from app.models import Logs, DataCGCoinsMarketChart1h
 from datetime import datetime, UTC
 import mlflow
 from mlflow.models import infer_signature
+import joblib
 
 sys.path.append(os.path.abspath(os.path.join('..', '..', '..')))
 from app.database import SessionLocal
@@ -43,7 +44,7 @@ SOURCE_NAME = "data_cg_coins_market_chart_1h"
 SOURCE_COLUMNS = ["Time", "Price", "24h_Volume"]
 
 TRAIN_SET_RATIO = 0.9
-LAGS = 3
+LAGS = 12
 
 np.random.seed(42)
 
@@ -126,18 +127,7 @@ def data_pre_processing(df):
     # Transform the validation data
     X_test_scaled = scaler.transform(X_test)
 
-    # Saving the scaler in the directory
-    directory = f"./app/ml_models/prod/data/{MODEL_NAME}"
-
-    # Create the directory if it doesn't exist
-    os.makedirs(directory, exist_ok=True)
-
-    # Save the scaler
-    scaler_filename = f"{directory}/scaler.pkl"
-    with open(scaler_filename, 'wb') as scaler_file:
-        pickle.dump(scaler, scaler_file)
-
-    return X_train_scaled, y_train, X_test_scaled, y_test
+    return scaler, X_train_scaled, y_train, X_test_scaled, y_test
 
 ### 3. Training the model
 def training_model(X_train_scaled, y_train):
@@ -160,7 +150,7 @@ def training_model(X_train_scaled, y_train):
     print(f"{MODEL_NAME}: Best model: {best_model}")
 
     # Taking the best model
-    return best_model, training_start_time, training_end_time
+    return best_model
 
 ## 4. Predicting and Evaluating the model
 def model_eval(model, X_test_scaled, y_test):
@@ -180,8 +170,19 @@ def model_eval(model, X_test_scaled, y_test):
     return mse, mae, rmse, mape, r2, y_pred
 
 ## 5. Logging to MLFlow
-def logging(model, mse, mae, rmse, mape, r2, X_train_scaled, y_pred, data_from, data_to):
+def logging(scaler, model, mse, mae, rmse, mape, r2, X_train_scaled, y_pred, data_from, data_to):
+    # Save the scaler to a file
+    if not os.path.exists('data'):
+        os.makedirs('data')
+
+    scaler_path = "scaler.joblib"
+    joblib.dump(scaler, scaler_path)
+
+    # saving everything to mlflow
     with mlflow.start_run():
+        # Log the scaler as an additional artifact
+        mlflow.log_artifact(scaler_path, artifact_path="scaler")
+
         # Set tags
         mlflow.set_tag("Model name", MODEL_NAME)
         mlflow.set_tag("Model description", MODEL_DESCRIPTION)
@@ -216,6 +217,10 @@ def logging(model, mse, mae, rmse, mape, r2, X_train_scaled, y_pred, data_from, 
         input_example=X_train_scaled,
         registered_model_name=MODEL_NAME,
         )
+
+        # rmeoving the temp scaler file
+        if os.path.exists(scaler_path):
+            os.remove(scaler_path)
         
         # Print the run ID
         print(f"Logged data and model in run {mlflow.active_run().info.run_id}")
@@ -235,53 +240,22 @@ def model_saving(model):
 
     print(f"{MODEL_NAME}: Model saved to {model_filename}")
 
-def adding_model_training_record(
-        model_db_id,
-        model_params,
-        data_source,
-        training_start_time, 
-        training_end_time, 
-        mse, 
-        mae, 
-        rmse, 
-        mape, 
-        r2
-    ):
-    session = SessionLocal()
-
-    new_training = ModelTrainings(
-        model_id=model_db_id,
-        started_at=training_start_time,
-        finished_at=training_end_time,
-        hyper_params=model_params,
-        data_source=data_source,
-        eval_mse=mse,
-        eval_mae=mae,
-        eval_rmse=rmse,
-        eval_mape=mape,
-        eval_rsq=r2
-    )
-
-    session.add(new_training)
-    session.commit()
-
-def scheduled_task(model_db_id):
+def scheduled_task():
     # loading the data
     df = load_data_from_db("XDC-USD")
-    data_from_date = df.index.min().isoformat()
-    data_to_date = df.index.max().isoformat()
 
     # pre-processing the data and splitting to training and test sets
-    X_train_scaled, y_train, X_test_scaled, y_test = data_pre_processing(df)
+    scaler, X_train_scaled, y_train, X_test_scaled, y_test = data_pre_processing(df)
 
     # training the model
-    model, training_start_time, training_end_time = training_model(X_train_scaled, y_train)
+    model = training_model(X_train_scaled, y_train)
 
     # testing the model
     mse, mae, rmse, mape, r2, y_pred = model_eval(model, X_test_scaled, y_test)
 
     # logging
     logging(
+        scaler,
         model, 
         mse, 
         mae, 
@@ -294,85 +268,17 @@ def scheduled_task(model_db_id):
         df.index.max().isoformat()
     )
 
-    # saving the model in the directory for future reusal
-    model_saving(model)
-
-    # adding training record in the database
-    data_source = [{
-        "source": "data_cg_coins_market_chart_1h",
-        "from_date": data_from_date,
-        "to_date": data_to_date,
-        "columns": ["Time", "Price", "24h_Volume"]
-    }]
-
-    model_params = {**model.get_params(), "lags": LAGS, "train_test_split": TRAIN_SET_RATIO}
-
-    adding_model_training_record(
-        model_db_id, 
-        model_params,
-        data_source,
-        training_start_time, 
-        training_end_time, 
-        mse, 
-        mae, 
-        rmse, 
-        mape, 
-        r2
-    )
-
-def check_and_create_model():
-    session = SessionLocal()
-    
-    try:
-        record = session.query(Models).filter_by(name=MODEL_NAME).first()
-        
-        if record is None:
-            new_record = Models(
-                name=MODEL_NAME,
-                model_type=MODEL_TYPE,
-                # created_at = None,
-                retrain_interval = RETRAIN_INTERVAL,
-                metadata_json = METADATA
-            )
-            session.add(new_record)
-            log_entry = Logs(
-                type="INFO",
-                emitter=MODEL_NAME,
-                message=f"Model created in the db."
-            )
-            session.add(log_entry)
-            session.commit()
-            print(f"Model {MODEL_NAME} created in the db.")
-            return new_record.id
-        return record.id
-    except Exception as e:
-        session.rollback()
-        log_entry = Logs(
-            type="ERROR",
-            emitter=MODEL_NAME,
-            message=f"An error occurred: {str(e)}"
-        )
-        session.add(log_entry)
-        session.commit()
-        print(f"{MODEL_NAME}: An error occurred: {e}")
-    finally:
-        session.close()
-
 if __name__ == "__main__":
-    model_db_id = check_and_create_model()
-    # scheduled_task(model_db_id)
+    # scheduled_task() # for local testing and immediate start
 
-    if model_db_id is None:
-        print(f"{MODEL_NAME}: Error creating a model in the DB, cannot continue.")
-    else:
-        # Create an instance of the APScheduler scheduler
-        scheduler = BlockingScheduler()
+    # Create an instance of the APScheduler scheduler
+    scheduler = BlockingScheduler()
 
-        # Schedule the task to run every hour with model_db_id as an argument
-        scheduler.add_job(scheduled_task, IntervalTrigger(hours=1), args=[model_db_id])
+    # Schedule the task to run every hour with model_db_id as an argument
+    scheduler.add_job(scheduled_task, IntervalTrigger(hours=1))
 
-        print("Starting model training scheduler...")
-        try:
-            scheduler.start()
-        except (KeyboardInterrupt, SystemExit):
-            pass
+    print("Starting model training scheduler...")
+    try:
+        scheduler.start()
+    except (KeyboardInterrupt, SystemExit):
+        pass

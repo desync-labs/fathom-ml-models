@@ -2,7 +2,7 @@ from fastapi import APIRouter, Depends
 from sqlalchemy.orm import Session
 from app.database import get_db
 from app.models import DataCGCoinsMarketChart1h
-from app.utils.load_file import load_scaler, load_model
+from app.utils.load_file import load_model_mlflow, load_scaler_mlflow
 import pandas as pd
 
 router = APIRouter()
@@ -34,13 +34,16 @@ async def get_xdc_price(db: Session = Depends(get_db)):
     lagged_df = pd.DataFrame([lagged_data])
     
     # Load the scaler
-    scaler = load_scaler(model_name)
+    scaler = load_scaler_mlflow(model_name)
     
     # Scale the data
     df_scaled = scaler.transform(lagged_df)
      
     # Load the model
-    model = load_model(model_name)
+    model = load_model_mlflow(model_name)
+
+    if not model:
+        return {"error": "Something went wrong, cannot load model."}
     
     # Make the prediction
     price = model.predict(df_scaled)
