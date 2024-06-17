@@ -49,6 +49,7 @@ LAGS = 12
 np.random.seed(42)
 
 mlflow.set_tracking_uri(uri=os.getenv('MLFLOW_URL'))
+mlflow.set_experiment("1h XDC prediction")
 
 ## 1. Loading the data
 def load_data_from_db(pair):
