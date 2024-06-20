@@ -270,7 +270,7 @@ def scheduled_task():
     )
 
 if __name__ == "__main__":
-    # scheduled_task() # for local testing and immediate start
+    scheduled_task() # for local testing and immediate start
 
     # Create an instance of the APScheduler scheduler
     scheduler = BlockingScheduler()
