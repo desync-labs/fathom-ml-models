@@ -41,12 +41,14 @@ dependencies:
   - brotli-python=1.0.9
   - bzip2=1.0.8
   - c-ares=1.19.1
-  - ca-certificates=2024.3.11
+  - ca-certificates=2024.6.2
   - cachetools=5.3.3
   - certifi=2024.6.2
   - cffi=1.16.0
   - charset-normalizer=2.0.4
   - click=8.1.7
+  - colorama=0.4.6
+  - colorlog=6.8.2
   - comm=0.2.1
   - contourpy=1.2.0
   - cryptography=42.0.5
@@ -146,9 +148,9 @@ dependencies:
   - matplotlib-base=3.8.4
   - matplotlib-inline=0.1.6
   - mistune=2.0.4
-  - mlflow=2.13.2
-  - mlflow-skinny=2.13.2
-  - mlflow-ui=2.13.2
+  - mlflow=2.14.0
+  - mlflow-skinny=2.14.0
+  - mlflow-ui=2.14.0
   - mysql=5.7.24
   - nbclient=0.8.0
   - nbconvert=7.10.0
@@ -162,6 +164,7 @@ dependencies:
   - numpy-base=1.26.4
   - openjpeg=2.3.0
   - openssl=3.3.1
+  - optuna=3.6.1
   - orc=1.7.4
   - overrides=7.4.0
   - packaging=23.2
@@ -233,6 +236,7 @@ dependencies:
   - tinycss2=1.2.1
   - tk=8.6.14
   - tornado=6.3.3
+  - tqdm=4.66.4
   - traitlets=5.7.1
   - typing-extensions=4.11.0
   - typing_extensions=4.11.0

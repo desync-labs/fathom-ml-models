@@ -40,13 +40,15 @@ brotli-bin=1.0.9=h80987f9_8
 brotli-python=1.0.9=py312h313beb8_8
 bzip2=1.0.8=h80987f9_6
 c-ares=1.19.1=h80987f9_0
-ca-certificates=2024.3.11=hca03da5_0
+ca-certificates=2024.6.2=hf0a4a13_0
 cachetools=5.3.3=py312hca03da5_0
-certifi=2024.6.2=py312hca03da5_0
+certifi=2024.6.2=pyhd8ed1ab_0
 cffi=1.16.0=py312h80987f9_1
 charset-normalizer=2.0.4=pyhd3eb1b0_0
 click=8.1.7=py312hca03da5_0
 cloudpickle=3.0.0=pypi_0
+colorama=0.4.6=pyhd8ed1ab_0
+colorlog=6.8.2=py312h81bd7bf_0
 comm=0.2.1=py312hca03da5_0
 contourpy=1.2.0=py312h48ca7d4_0
 cryptography=42.0.5=py312hd4332d6_1
@@ -153,9 +155,9 @@ matplotlib=3.8.4=py312hca03da5_0
 matplotlib-base=3.8.4=py312hd77ebd4_0
 matplotlib-inline=0.1.6=py312hca03da5_0
 mistune=2.0.4=py312hca03da5_0
-mlflow=2.13.2=py312h81bd7bf_1
-mlflow-skinny=2.13.2=py312h81bd7bf_1
-mlflow-ui=2.13.2=py312h81bd7bf_1
+mlflow=2.14.0=py312h81bd7bf_0
+mlflow-skinny=2.14.0=py312h81bd7bf_0
+mlflow-ui=2.14.0=py312h81bd7bf_0
 mysql=5.7.24=ha71a6ea_2
 nbclient=0.8.0=py312hca03da5_0
 nbconvert=7.10.0=py312hca03da5_0
@@ -172,6 +174,7 @@ openssl=3.3.1=hfb2fe0b_0
 opentelemetry-api=1.25.0=pypi_0
 opentelemetry-sdk=1.25.0=pypi_0
 opentelemetry-semantic-conventions=0.46b0=pypi_0
+optuna=3.6.1=pyhd8ed1ab_0
 orc=1.7.4=hdca1487_1
 overrides=7.4.0=py312hca03da5_0
 packaging=23.2=py312hca03da5_0
@@ -247,6 +250,7 @@ threadpoolctl=2.2.0=pyh0d69192_0
 tinycss2=1.2.1=py312hca03da5_0
 tk=8.6.14=h6ba3021_0
 tornado=6.3.3=py312h80987f9_0
+tqdm=4.66.4=pyhd8ed1ab_0
 traitlets=5.7.1=py312hca03da5_0
 typing-extensions=4.11.0=py312hca03da5_0
 typing_extensions=4.11.0=py312hca03da5_0
