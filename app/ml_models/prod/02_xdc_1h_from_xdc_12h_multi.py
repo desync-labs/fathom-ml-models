@@ -68,7 +68,6 @@ start_time_general = time.time()
 
 mlflow.set_tracking_uri(uri=os.getenv('MLFLOW_URL'))
 mlflow.set_experiment("1h XDC prediction")
-mlflow.start_run()
 
 ## 1. Loading the data
 def load_data_from_db(pair):
@@ -672,11 +671,11 @@ def logging(
         
     # Print the run ID
     print(f"Logged data and model in run {mlflow.active_run().info.run_id}")
-    
-    # Ending the MLFlow run
-    mlflow.end_run()
 
 def scheduled_task():
+    # 0. Starting MLFlow run
+    mlflow.start_run()
+
     # 1. loading the data
     df = load_data_from_db("XDC-USD")
 
@@ -711,8 +710,11 @@ def scheduled_task():
         optimization_results_df
     )
 
+    # 7. Ending the MLFlow run
+    mlflow.end_run()
+
 if __name__ == "__main__":
-    # scheduled_task() # COMMENT OUT FOR PROD. For local testing and immediate start.
+    scheduled_task() # COMMENT OUT FOR PROD. For local testing and immediate start.
 
     # Create an instance of the APPScheduler scheduler
     scheduler = BlockingScheduler()
