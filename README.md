@@ -38,7 +38,7 @@ Check `alembic/README.md` for database migration instructions.
 
 When adding dependencies, run the following command to update `dependenciex.txt` file:
 ```
-conda env export --prefix ./env --no-builds > conda_env.yml
+conda env export --prefix ./env --from-history > conda_env.yml
 ```
 Also, run this command to generate a new `conda_env.yml` file (provide absolute path to the env folder in this project):
 ```
