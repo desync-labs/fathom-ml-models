@@ -89,6 +89,7 @@ def load_data_from_db(pair):
         } for record in data])
         
         df.set_index('Time', inplace=True)
+        df.sort_index(ascending=True, inplace=True)
         print(f"{MODEL_NAME}: Total records values: {len(df)}")
 
         # Validating no redundant data
@@ -131,7 +132,7 @@ def data_pre_processing(df):
     print(f"{MODEL_NAME}: Total missing values - {df_lagged.isna().sum().sum()}")
 
     # Split the data to training, validation and testing datasets
-    df_lagged = df_lagged.sort_index()
+    df_lagged = df_lagged.sort_index(ascending=True)
     X = df_lagged.drop(columns='Price')
     y = df_lagged['Price']
 
@@ -232,15 +233,16 @@ def training_model(X_train_scaled, y_train, X_test_scaled, y_test):
                 'max_trials': [100, 500, 1000]
             }
         },
-        "TheilSenRegressor": {
-            "model": TheilSenRegressor(),
-            "params": {
-                'max_subpopulation': [1e3, 1e4, 1e5, 1e6],
-                'n_subsamples': [None, 100, 300, 500, 1000],
-                'max_iter': [300, 500, 1000],
-                'tol': [1e-3, 1e-4, 1e-5]
-            }
-        },
+        # This regression takes too long to train and it is not among the best ones, so commenting it out for now
+        # "TheilSenRegressor": {
+        #     "model": TheilSenRegressor(),
+        #     "params": {
+        #         'max_subpopulation': [1e4, 1e5, 1e6],
+        #         'n_subsamples': [None, 300, 500],
+        #         'max_iter': [300, 500],
+        #         'tol': [1e-3, 1e-4]
+        #     }
+        # },
         "PoissonRegressor": {
             "model": PoissonRegressor(),
             "params": {
