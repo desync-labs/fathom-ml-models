@@ -9,12 +9,12 @@ router = APIRouter()
 
 @router.get("/get-xdc-price")
 async def get_xdc_price(db: Session = Depends(get_db)):
-    model_name = "01_rfr_12h"
+    model_name = "02_xdc_1h_from_xdc_12h_multi"
     # Load the data from db
     records = db.query(DataCGCoinsMarketChart1h)\
                 .filter(DataCGCoinsMarketChart1h.pair == "XDC-USD")\
                 .order_by(DataCGCoinsMarketChart1h.time.desc())\
-                .limit(12)\
+                .limit(8)\
                 .all()
     
     # Convert records to a DataFrame
