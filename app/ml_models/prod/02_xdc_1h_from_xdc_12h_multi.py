@@ -64,7 +64,7 @@ OPTUNA_TRIALS = 30
 RANDOM_SEARCH_N_ITER = 10
 
 np.random.seed(42)
-start_time = time.time()
+start_time_general = time.time()
 
 mlflow.set_tracking_uri(uri=os.getenv('MLFLOW_URL'))
 mlflow.set_experiment("1h XDC prediction")
@@ -233,7 +233,7 @@ def training_model(X_train_scaled, y_train, X_test_scaled, y_test):
                 'max_trials': [100, 500, 1000]
             }
         },
-        # This regression takes too long to train and it is not among the best ones, so commenting it out for now
+        # This is the best model, but run too long in random search (e.g. 16 minutes, while other run max 1 min, but mostly below that)
         # "TheilSenRegressor": {
         #     "model": TheilSenRegressor(),
         #     "params": {
@@ -378,6 +378,8 @@ def training_model(X_train_scaled, y_train, X_test_scaled, y_test):
     for model_name, model_dict in models.items():
         model = model_dict["model"]
         param_distributions = model_dict["params"]
+
+        start_time = time.time()
         
         if param_distributions:
             # Perform random search if there are hyperparameters to tune
@@ -392,39 +394,47 @@ def training_model(X_train_scaled, y_train, X_test_scaled, y_test):
             random_search.fit(X_train_scaled, y_train)
             best_model = random_search.best_estimator_
             best_params = random_search.best_params_
+            score = -random_search.best_score_
+
+            end_time = time.time()
+            time_diff = end_time - start_time
             
             # Collecting results for all tried hyperparameters
             for i in range(len(random_search.cv_results_['mean_test_score'])):
                 results.append({
                     'model': model_name,
                     'params': random_search.cv_results_['params'][i],
-                    'mse_score': -random_search.cv_results_['mean_test_score'][i]
+                    'mse_score': -random_search.cv_results_['mean_test_score'][i],
+                    'time_spent_seconds': time_diff
                 })
+
+            print(f"{model_name} - Best Params: {best_params} - MSE: {score:.10f} - Time Spent: {time_diff:.2f} seconds")
         else:
             # Directly fit the model if no hyperparameters to tune
             best_model = model
             best_model.fit(X_train_scaled, y_train)
-            best_params = {}
 
             # Adding a single result entry for models without hyperparameters
             y_pred = best_model.predict(X_test_scaled)
             score = mean_squared_error(y_test, y_pred)
+            end_time = time.time()
+            time_diff = end_time - start_time
+
             results.append({
                 'model': model_name,
-                'params': best_params,
-                'mse_score': score
+                'params': {},
+                'mse_score': score,
+                'time_spent_seconds': time_diff
             })
-        
-        # Test the best model and print the score
-        y_pred = best_model.predict(X_test_scaled)
-        mse = mean_squared_error(y_test, y_pred)
-        print(f"RandomSearch: {model_name} - Best Params: {best_params} - MSE: {mse:.10f}")
+
+            print(f"{model_name} - MSE: {score:.10f} - Time Spent: {time_diff:.2f} seconds")
 
     # Convert results to a DataFrame for better readability
     results_df = pd.DataFrame(results)
+    all_top_models = results_df.sort_values(by='mse_score')
 
     # Select the top 10 models by MSE score, ensuring no duplicate model types
-    top_10_models = results_df.sort_values(by='mse_score').drop_duplicates('model').head(10)
+    top_10_models = all_top_models.drop_duplicates('model').head(10)
 
     optuna.logging.set_verbosity(optuna.logging.WARNING)
 
@@ -484,6 +494,8 @@ def training_model(X_train_scaled, y_train, X_test_scaled, y_test):
         model_class = models[model_name]["model"].__class__
         param_distributions = models[model_name]["params"]
 
+        start_time = time.time()
+
         if param_distributions:
             best_params = row['params']
             pruner = optuna.pruners.PatientPruner(optuna.pruners.MedianPruner(), patience=10)
@@ -492,28 +504,33 @@ def training_model(X_train_scaled, y_train, X_test_scaled, y_test):
             
             # Store the results
             best_trial_params = study.best_trial.params
+            score = study.best_trial.value
+            time_diff = time.time() - start_time
+
             optimization_results.append({
                 'model_name': model_name,
                 'best_params': best_trial_params,
-                'best_score': study.best_trial.value,
-                'best_model': model_class(**best_trial_params)
+                'best_score': score,
+                'best_model': model_class(**best_trial_params),
+                'time_spent_seconds': time_diff
             })
 
-            print(f"Best trial for {model_name}: {best_trial_params}, MSE: {study.best_trial.value:.10f}")
+            print(f"{model_name}: Best params - {best_trial_params}, MSE - {score:.10f}, time - {time_diff:.2f} seconds")
         else:
             # Directly fit the model if no hyperparameters to tune
-            model = model_class() # models[model_name]["model"]
             score = row['mse_score']
+            time_diff = time.time() - start_time
 
             # Store the results
             optimization_results.append({
                 'model_name': model_name,
                 'best_params': {},
                 'best_score': score,
-                'best_model': model
+                'best_model': model_class(),
+                'time_spent_seconds': time_diff
             })
 
-            print(f"{model_name} - MSE: {score:.10f}")
+            print(f"{model_name}: MSE - {score:.10f}, time - {time_diff:.2f} seconds")
 
     print("Optimization complete.")
 
@@ -521,7 +538,8 @@ def training_model(X_train_scaled, y_train, X_test_scaled, y_test):
     optimization_results_df = pd.DataFrame([{
         'model_name': result['model_name'],
         'best_params': result['best_params'],
-        'best_score': result['best_score']
+        'best_score': result['best_score'],
+        'time_spent_seconds': result['time_spent_seconds']
     } for result in optimization_results])
 
     # Sort the results by the best_score (MSE)
@@ -533,11 +551,11 @@ def training_model(X_train_scaled, y_train, X_test_scaled, y_test):
         if result['model_name'] == best_model_name:
             best_model = result['best_model'].fit(X_train_scaled, y_train)
             fresh_best_model = result['best_model'].__class__(**result['best_params'])
-            return best_model_name, best_model, fresh_best_model
+            return best_model_name, best_model, fresh_best_model, all_top_models, top_10_models, optimization_results_df
 
     # Taking the best model
     print("ERROR: Best model was not returned.")
-    return best_model_name, None, None
+    return best_model_name, None, None, all_top_models, top_10_models, optimization_results_df
 
 ## 4. Predicting and Evaluating the model
 def model_eval(model, X_test_scaled, y_test):
@@ -579,7 +597,10 @@ def logging(
         X_train_scaled, 
         y_pred, 
         data_from, 
-        data_to
+        data_to,
+        all_top_models,
+        top_10_models,
+        optimization_results_df
     ):
     # Save the scaler to a file
     if not os.path.exists('data'):
@@ -591,12 +612,15 @@ def logging(
     scaler_path = f"data/{MODEL_NAME}/scaler.joblib"
     joblib.dump(scaler, scaler_path)
 
+    end_time = time.time()
+    total_time = end_time - start_time_general
+
     # Log the scaler as an additional artifact
     mlflow.log_artifact(scaler_path, artifact_path="scaler")
 
     # Set tags
     mlflow.set_tag("Model name", MODEL_NAME)
-    mlflow.set_tag("Model description", MODEL_DESCRIPTION)
+    mlflow.set_tag("mlflow.note.content", MODEL_DESCRIPTION)
     mlflow.set_tag("Model type", best_model_name)
     mlflow.set_tag("Lags", LAGS)
     mlflow.set_tag("Input description", INPUT_DESCRIPTION)
@@ -607,6 +631,16 @@ def logging(
     mlflow.set_tag("Source data columns", SOURCE_COLUMNS)
     mlflow.set_tag("Source data time form", data_from)
     mlflow.set_tag("Source data time to", data_to)
+
+    # Save intermediate results
+    tmp_dict = all_top_models.to_dict(orient="records")
+    mlflow.log_dict(tmp_dict, "results/ran_search_all.json")
+
+    tmp_dict = top_10_models.to_dict(orient="records")
+    mlflow.log_dict(tmp_dict, "results/ran_search_top10.json")
+
+    tmp_dict = optimization_results_df.to_dict(orient="records")
+    mlflow.log_dict(tmp_dict, "results/bayeas_opt.json")
     
     # Log parameters
     params = model.get_params()
@@ -634,8 +668,6 @@ def logging(
         os.remove(scaler_path)
 
     # Logging execution time
-    end_time = time.time()
-    total_time = end_time - start_time
     mlflow.log_metric("total_time", total_time)
         
     # Print the run ID
@@ -652,7 +684,7 @@ def scheduled_task():
     X, y, X_train_scaled, y_train, X_test_scaled, y_test = data_pre_processing(df)
 
     # 3. Testing different models and taking the best one (heaviest part)
-    best_model_name, model, fresh_model = training_model(X_train_scaled, y_train, X_test_scaled, y_test)
+    best_model_name, model, fresh_model, all_top_models, top_10_models, optimization_results_df = training_model(X_train_scaled, y_train, X_test_scaled, y_test)
 
     # 4. Evaluating the best model
     mse, mae, rmse, mape, r2, y_pred = model_eval(model, X_test_scaled, y_test)
@@ -673,7 +705,10 @@ def scheduled_task():
         X_train_scaled, 
         y_pred, 
         df.index.min().isoformat(), 
-        df.index.max().isoformat()
+        df.index.max().isoformat(),
+        all_top_models,
+        top_10_models,
+        optimization_results_df
     )
 
 if __name__ == "__main__":
