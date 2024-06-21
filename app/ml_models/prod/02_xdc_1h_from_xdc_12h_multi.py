@@ -60,11 +60,11 @@ RETRAIN_INTERVAL = "1 hour"
 TRAIN_SET_RATIO = 0.9
 LAGS = 8
 
-OPTUNA_TRIALS = 30
+OPTUNA_TRIALS = 50
 RANDOM_SEARCH_N_ITER = 10
+PRUNER_PATIENCE = 10
 
 np.random.seed(42)
-start_time_general = time.time()
 
 mlflow.set_tracking_uri(uri=os.getenv('MLFLOW_URL'))
 mlflow.set_experiment("1h XDC prediction")
@@ -147,6 +147,17 @@ def data_pre_processing(df):
     X_test_scaled = scaler.transform(X_test)
 
     return X, y, X_train_scaled, y_train, X_test_scaled, y_test
+
+# helper function
+def parse_time(seconds):
+    minutes, seconds = divmod(seconds, 60)
+    minutes = int(minutes)
+    seconds = round(seconds)
+
+    if minutes == 0:
+        return f"{seconds}s"
+    else:
+        return f"{int(minutes)}m {seconds}s"
 
 ### 3. Training the model
 def training_model(X_train_scaled, y_train, X_test_scaled, y_test):
@@ -407,7 +418,7 @@ def training_model(X_train_scaled, y_train, X_test_scaled, y_test):
                     'time_spent_seconds': time_diff
                 })
 
-            print(f"{model_name} - Best Params: {best_params} - MSE: {score:.10f} - Time Spent: {time_diff:.2f} seconds")
+            print(f"{model_name} - Best Params: {best_params} - MSE: {score:.10f} - Time Spent: {parse_time(time_diff)} seconds")
         else:
             # Directly fit the model if no hyperparameters to tune
             best_model = model
@@ -426,14 +437,22 @@ def training_model(X_train_scaled, y_train, X_test_scaled, y_test):
                 'time_spent_seconds': time_diff
             })
 
-            print(f"{model_name} - MSE: {score:.10f} - Time Spent: {time_diff:.2f} seconds")
+            print(f"{model_name} - MSE: {score:.10f} - Time Spent: {parse_time(time_diff)} seconds")
 
     # Convert results to a DataFrame for better readability
     results_df = pd.DataFrame(results)
-    all_top_models = results_df.sort_values(by='mse_score')
+    results_df['time_spent'] = results_df['time_spent_seconds'].apply(parse_time)
+
+    # Just for logging - Calculate time spent on Random Search for each model
+    random_search_all_models_by_time = results_df.drop_duplicates('model').sort_values(by='time_spent_seconds', ascending=False)
+    random_search_total_time = parse_time(random_search_all_models_by_time['time_spent_seconds'].sum())
+    print(f"Random Search total time: {random_search_total_time}")
 
     # Select the top 10 models by MSE score, ensuring no duplicate model types
-    top_10_models = all_top_models.drop_duplicates('model').head(10)
+    random_search_all_model_variations_by_score = results_df.sort_values(by='mse_score')
+    random_search_top_10_models_by_score = random_search_all_model_variations_by_score.drop_duplicates('model').head(10)
+    random_search_top10_total_time = parse_time(random_search_top_10_models_by_score["time_spent_seconds"].sum())
+    print(f"Random search top10 time: {random_search_top10_total_time}")
 
     optuna.logging.set_verbosity(optuna.logging.WARNING)
 
@@ -488,7 +507,7 @@ def training_model(X_train_scaled, y_train, X_test_scaled, y_test):
     optimization_results = []
 
     # Perform Bayesian optimization for each of the top 10 models
-    for _, row in top_10_models.iterrows():
+    for _, row in random_search_top_10_models_by_score.iterrows():
         model_name = row['model']
         model_class = models[model_name]["model"].__class__
         param_distributions = models[model_name]["params"]
@@ -497,7 +516,7 @@ def training_model(X_train_scaled, y_train, X_test_scaled, y_test):
 
         if param_distributions:
             best_params = row['params']
-            pruner = optuna.pruners.PatientPruner(optuna.pruners.MedianPruner(), patience=10)
+            pruner = optuna.pruners.PatientPruner(optuna.pruners.MedianPruner(), patience=PRUNER_PATIENCE)
             study = optuna.create_study(direction='minimize', pruner=pruner)
             study.optimize(lambda trial: objective(trial, model_class, param_distributions, best_params), n_trials=OPTUNA_TRIALS)
             
@@ -514,7 +533,7 @@ def training_model(X_train_scaled, y_train, X_test_scaled, y_test):
                 'time_spent_seconds': time_diff
             })
 
-            print(f"{model_name}: Best params - {best_trial_params}, MSE - {score:.10f}, time - {time_diff:.2f} seconds")
+            print(f"{model_name}: Best params - {best_trial_params}, MSE - {score:.10f}, time - {parse_time(time_diff)} seconds")
         else:
             # Directly fit the model if no hyperparameters to tune
             score = row['mse_score']
@@ -529,7 +548,7 @@ def training_model(X_train_scaled, y_train, X_test_scaled, y_test):
                 'time_spent_seconds': time_diff
             })
 
-            print(f"{model_name}: MSE - {score:.10f}, time - {time_diff:.2f} seconds")
+            print(f"{model_name}: MSE - {score:.10f}, time - {parse_time(time_diff)} seconds")
 
     print("Optimization complete.")
 
@@ -541,8 +560,14 @@ def training_model(X_train_scaled, y_train, X_test_scaled, y_test):
         'time_spent_seconds': result['time_spent_seconds']
     } for result in optimization_results])
 
+    optimization_results_df['time_spent'] = optimization_results_df['time_spent_seconds'].apply(parse_time)
+
     # Sort the results by the best_score (MSE)
     optimization_results_df = optimization_results_df.sort_values(by='best_score').reset_index(drop=True)
+    bayes_opt_total_time = parse_time(optimization_results_df["time_spent_seconds"].sum())
+    print(f"Bayesian optimization total time: {bayes_opt_total_time}")
+
+    # Selecting the best model from Bayesian optimization
     best_model_name = optimization_results_df.iloc[0]['model_name']
 
     # getting the best model
@@ -550,11 +575,33 @@ def training_model(X_train_scaled, y_train, X_test_scaled, y_test):
         if result['model_name'] == best_model_name:
             best_model = result['best_model'].fit(X_train_scaled, y_train)
             fresh_best_model = result['best_model'].__class__(**result['best_params'])
-            return best_model_name, best_model, fresh_best_model, all_top_models, top_10_models, optimization_results_df
+            return (
+                best_model_name, 
+                best_model, 
+                fresh_best_model, 
+                random_search_all_model_variations_by_score, 
+                random_search_all_models_by_time,
+                random_search_top_10_models_by_score, 
+                optimization_results_df,
+                random_search_total_time,
+                random_search_top10_total_time,
+                bayes_opt_total_time
+            )
 
     # Taking the best model
     print("ERROR: Best model was not returned.")
-    return best_model_name, None, None, all_top_models, top_10_models, optimization_results_df
+    return (
+        best_model_name, 
+        None, 
+        None, 
+        random_search_all_model_variations_by_score, 
+        random_search_all_models_by_time,
+        random_search_top_10_models_by_score, 
+        optimization_results_df,
+        random_search_total_time,
+        random_search_top10_total_time,
+        bayes_opt_total_time
+    )
 
 ## 4. Predicting and Evaluating the model
 def model_eval(model, X_test_scaled, y_test):
@@ -585,8 +632,9 @@ def ratraining_whole(fresh_model, X, y):
 
 ## 6. Logging to MLFlow
 def logging(
-        scaler, 
-        best_model_name, 
+        start_time_general,
+        scaler,
+        best_model_name,
         model, 
         mse, 
         mae, 
@@ -597,9 +645,13 @@ def logging(
         y_pred, 
         data_from, 
         data_to,
-        all_top_models,
-        top_10_models,
-        optimization_results_df
+        random_search_all_model_variations_by_score, 
+        random_search_all_models_by_time,
+        random_search_top_10_models_by_score, 
+        optimization_results_df,
+        random_search_total_time,
+        random_search_top10_total_time,
+        bayes_opt_total_time
     ):
     # Save the scaler to a file
     if not os.path.exists('data'):
@@ -612,7 +664,7 @@ def logging(
     joblib.dump(scaler, scaler_path)
 
     end_time = time.time()
-    total_time = end_time - start_time_general
+    total_time = parse_time(end_time - start_time_general)
 
     # Log the scaler as an additional artifact
     mlflow.log_artifact(scaler_path, artifact_path="scaler")
@@ -631,15 +683,24 @@ def logging(
     mlflow.set_tag("Source data time form", data_from)
     mlflow.set_tag("Source data time to", data_to)
 
-    # Save intermediate results
-    tmp_dict = all_top_models.to_dict(orient="records")
-    mlflow.log_dict(tmp_dict, "results/ran_search_all.json")
+    # Logging time
+    mlflow.set_tag("Random Search total time", random_search_total_time)
+    mlflow.set_tag("Random Search top10 moels time", random_search_top10_total_time)
+    mlflow.set_tag("Bayesian optimization time", bayes_opt_total_time)
+    mlflow.set_tag("Total time", total_time)
 
-    tmp_dict = top_10_models.to_dict(orient="records")
-    mlflow.log_dict(tmp_dict, "results/ran_search_top10.json")
+    # Save intermediate results
+    tmp_dict = random_search_all_model_variations_by_score.to_dict(orient="records")
+    mlflow.log_dict(tmp_dict, "results/random_search_all_model_variations_by_score.json")
+
+    tmp_dict = random_search_all_models_by_time.to_dict(orient="records")
+    mlflow.log_dict(tmp_dict, "results/random_search_all_models_by_time.json")
+
+    tmp_dict = random_search_top_10_models_by_score.to_dict(orient="records")
+    mlflow.log_dict(tmp_dict, "results/random_search_top_10_models_by_score.json")
 
     tmp_dict = optimization_results_df.to_dict(orient="records")
-    mlflow.log_dict(tmp_dict, "results/bayeas_opt.json")
+    mlflow.log_dict(tmp_dict, "results/optimization_results_df.json")
     
     # Log parameters
     params = model.get_params()
@@ -665,15 +726,13 @@ def logging(
     # Removing the temp scaler file
     if os.path.exists(scaler_path):
         os.remove(scaler_path)
-
-    # Logging execution time
-    mlflow.log_metric("total_time", total_time)
         
     # Print the run ID
     print(f"Logged data and model in run {mlflow.active_run().info.run_id}")
 
 def scheduled_task():
     # 0. Starting MLFlow run
+    start_time_general = time.time()
     mlflow.start_run()
 
     # 1. loading the data
@@ -683,7 +742,16 @@ def scheduled_task():
     X, y, X_train_scaled, y_train, X_test_scaled, y_test = data_pre_processing(df)
 
     # 3. Testing different models and taking the best one (heaviest part)
-    best_model_name, model, fresh_model, all_top_models, top_10_models, optimization_results_df = training_model(X_train_scaled, y_train, X_test_scaled, y_test)
+    (best_model_name, 
+    model, 
+    fresh_model, 
+    random_search_all_model_variations_by_score, 
+    random_search_all_models_by_time,
+    random_search_top_10_models_by_score, 
+    optimization_results_df,
+    random_search_total_time,
+    random_search_top10_total_time,
+    bayes_opt_total_time) = training_model(X_train_scaled, y_train, X_test_scaled, y_test)
 
     # 4. Evaluating the best model
     mse, mae, rmse, mape, r2, y_pred = model_eval(model, X_test_scaled, y_test)
@@ -693,6 +761,7 @@ def scheduled_task():
 
     # 6. Logging and saving the model to MLFlow
     logging(
+        start_time_general,
         scaler,
         best_model_name,
         model, 
@@ -705,16 +774,20 @@ def scheduled_task():
         y_pred, 
         df.index.min().isoformat(), 
         df.index.max().isoformat(),
-        all_top_models,
-        top_10_models,
-        optimization_results_df
+        random_search_all_model_variations_by_score, 
+        random_search_all_models_by_time,
+        random_search_top_10_models_by_score, 
+        optimization_results_df,
+        random_search_total_time,
+        random_search_top10_total_time,
+        bayes_opt_total_time
     )
 
     # 7. Ending the MLFlow run
     mlflow.end_run()
 
 if __name__ == "__main__":
-    scheduled_task() # COMMENT OUT FOR PROD. For local testing and immediate start.
+    # scheduled_task() # COMMENT OUT FOR PROD. For local testing and immediate start.
 
     # Create an instance of the APPScheduler scheduler
     scheduler = BlockingScheduler()
