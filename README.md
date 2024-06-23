@@ -58,6 +58,9 @@ python -m app.data_workers.1_coingecko_historic
 To run scheduler for model training:
 ```
 python -m app.ml_models.prod.02_xdc_1h_from_xdc_12h_multi
+python -m app.ml_models.prod.03_xdc_1d_from_xdc_12h_multi
+python -m app.ml_models.prod.04_xdc_1w_from_xdc_12h_multi
+python -m app.ml_models.prod.05_xdc_2w_from_xdc_12h_multi
 ```
 
 To run MLFlow:
