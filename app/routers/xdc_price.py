@@ -7,14 +7,12 @@ import pandas as pd
 
 router = APIRouter()
 
-@router.get("/get-xdc-price")
-async def get_xdc_price(db: Session = Depends(get_db)):
-    model_name = "02_xdc_1h_from_xdc_12h_multi"
+def getXDCPrice(db, model_name, lags):
     # Load the data from db
     records = db.query(DataCGCoinsMarketChart1h)\
                 .filter(DataCGCoinsMarketChart1h.pair == "XDC-USD")\
                 .order_by(DataCGCoinsMarketChart1h.time.desc())\
-                .limit(8)\
+                .limit(lags)\
                 .all()
     
     # Convert records to a DataFrame
@@ -48,5 +46,41 @@ async def get_xdc_price(db: Session = Depends(get_db)):
     # Make the prediction
     price = model.predict(df_scaled)
     price = float(price[0])
+
+    return price
+
+@router.get("/get-xdc-price")
+async def get_xdc_price(db: Session = Depends(get_db)):
+    model_name = "02_xdc_1h_from_xdc_12h_multi"
+    lags = 8
+
+    price = getXDCPrice(db, model_name, lags)
+    
+    return {"price": price}
+
+@router.get("/get-xdc-price-1d")
+async def get_xdc_price_1d(db: Session = Depends(get_db)):
+    model_name = "03_xdc_1d_from_xdc_12h_multi"
+    lags = 8
+
+    price = getXDCPrice(db, model_name, lags)
+    
+    return {"price": price}
+
+@router.get("/get-xdc-price-1w")
+async def get_xdc_price_1w(db: Session = Depends(get_db)):
+    model_name = "04_xdc_1w_from_xdc_12h_multi"
+    lags = 8
+
+    price = getXDCPrice(db, model_name, lags)
+    
+    return {"price": price}
+
+@router.get("/get-xdc-price-2w")
+async def get_xdc_price_2w(db: Session = Depends(get_db)):
+    model_name = "05_xdc_2w_from_xdc_12h_multi"
+    lags = 8
+
+    price = getXDCPrice(db, model_name, lags)
     
     return {"price": price}
