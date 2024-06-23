@@ -124,7 +124,6 @@ def data_pre_processing(df):
             df[f'24h_Volume_lag_{lag}'] = df['24h_Volume'].shift(lag)
 
         df[f'Price_in_{HOURS_AHEAD_TO_PREDICT}_h'] = df['Price'].shift(-prediction_price_lag)
-        df[f'24h_Volume_in_{HOURS_AHEAD_TO_PREDICT}_h'] = df['24h_Volume'].shift(-prediction_price_lag)
         
         # Drop rows with any NaN values created by the lagging process
         df.dropna(inplace=True)
