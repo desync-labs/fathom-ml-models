@@ -795,7 +795,7 @@ def scheduled_task():
     mlflow.end_run()
 
 if __name__ == "__main__":
-    scheduled_task() # COMMENT OUT FOR PROD. For local testing and immediate start.
+    # scheduled_task() # COMMENT OUT FOR PROD. For local testing and immediate start.
 
     # Create an instance of the APPScheduler scheduler
     scheduler = BlockingScheduler()
