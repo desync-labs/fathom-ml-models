@@ -18,4 +18,5 @@ dependencies:
   - seaborn
   - conda-forge::mlflow
   - optuna
+  - joblib
 prefix: ./env
