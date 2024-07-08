@@ -49,36 +49,27 @@ def getXDCPrice(db, model_name, lags):
 
     return price
 
-@router.get("/get-xdc-price")
-async def get_xdc_price(db: Session = Depends(get_db)):
-    model_name = "02_xdc_1h_from_xdc_12h_multi"
-    lags = 8
-
-    price = getXDCPrice(db, model_name, lags)
-    
-    return {"price": price}
-
-@router.get("/get-xdc-price-1d")
+@router.get("/get-xdc-price-1m")
 async def get_xdc_price_1d(db: Session = Depends(get_db)):
-    model_name = "03_xdc_1d_from_xdc_12h_multi"
+    model_name = "06_xdc_1m_from_xdc_8h_multi"
     lags = 8
 
     price = getXDCPrice(db, model_name, lags)
     
     return {"price": price}
 
-@router.get("/get-xdc-price-1w")
+@router.get("/get-xdc-price-2m")
 async def get_xdc_price_1w(db: Session = Depends(get_db)):
-    model_name = "04_xdc_1w_from_xdc_12h_multi"
+    model_name = "07_xdc_2m_from_xdc_8h_multi"
     lags = 8
 
     price = getXDCPrice(db, model_name, lags)
     
     return {"price": price}
 
-@router.get("/get-xdc-price-2w")
+@router.get("/get-xdc-price-3m")
 async def get_xdc_price_2w(db: Session = Depends(get_db)):
-    model_name = "05_xdc_2w_from_xdc_12h_multi"
+    model_name = "08_xdc_3m_from_xdc_8h_multi"
     lags = 8
 
     price = getXDCPrice(db, model_name, lags)

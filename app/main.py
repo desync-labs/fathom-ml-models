@@ -18,7 +18,7 @@ def on_startup():
 # Endpoints
 @app.get("/")
 async def read_root():
-    return {"message": "Hello, World!"}
+    return {"message": "Test Fathom ML"}
 
 @app.get("/version")
 async def read_root():
