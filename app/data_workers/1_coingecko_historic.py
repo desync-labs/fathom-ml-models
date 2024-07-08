@@ -208,7 +208,7 @@ def check_and_create_worker():
 scheduler = BlockingScheduler()
 
 # Schedule the task to run every hour
-scheduler.add_job(scheduled_task, IntervalTrigger(hours=1))
+scheduler.add_job(scheduled_task, IntervalTrigger(minutes=30))
 # scheduler.add_job(scheduled_task, IntervalTrigger(seconds=10))
 
 
@@ -216,7 +216,9 @@ if __name__ == "__main__":
     check_and_create_worker()
     
     print("Starting data retrieving scheduler...")
+    scheduled_task() # for immediate start
     try:
         scheduler.start()
+        pass
     except (KeyboardInterrupt, SystemExit):
         pass
