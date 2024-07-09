@@ -3,7 +3,7 @@ from dotenv import load_dotenv
 from fastapi import FastAPI
 from sqlalchemy.orm import Session
 from app import models, database
-from app.routers import xdc_price
+from app.routers import xdc_price, cgo_price
 
 # Import env variables
 load_dotenv("./.env")
@@ -26,3 +26,4 @@ async def read_root():
 
 # Include routers
 app.include_router(xdc_price.router)
+app.include_router(cgo_price.router)
