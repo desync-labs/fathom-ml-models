@@ -27,6 +27,7 @@ COINGECKO_IDS = {
     "BTC-USD": "bitcoin",
     "ETH-USD": "ethereum",
     "SOL-USD": "solana",
+    "CGO-USD": "comtech-gold",
 }
 
 def get_last_record_time(session: Session, asset_pair):
@@ -136,6 +137,7 @@ def scheduled_task():
         retrieve_data("BTC-USD")
         retrieve_data("ETH-USD")
         retrieve_data("SOL-USD")
+        retrieve_data("CGO-USD")
 
         # Update the last_ran_at time for the worker
         session = SessionLocal()

@@ -60,9 +60,10 @@ To run scheduler for model training:
 python -m app.ml_models.prod.06_xdc_1m_from_xdc_8h_multi
 python -m app.ml_models.prod.07_xdc_2m_from_xdc_8h_multi
 python -m app.ml_models.prod.08_xdc_3m_from_xdc_8h_multi
+python -m app.ml_models.prod.10_cgo_1m_from_cgo_8h_multi
 ```
 
 To run MLFlow:
 ```
-mlflow server --host 127.0.0.1 --port 5555
+mlflow server --host 0.0.0.0 --port 5555
 ```
