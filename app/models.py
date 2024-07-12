@@ -1,7 +1,7 @@
 from sqlalchemy import Column, Integer, String, Float, DateTime, Boolean, JSON, ForeignKey
 from sqlalchemy.orm import relationship
 from app.database import Base
-from datetime import datetime
+from datetime import datetime, UTC
 
 class DataCGCoinsMarketChart1h(Base):
     __tablename__ = 'data_cg_coins_market_chart_1h'
@@ -12,13 +12,24 @@ class DataCGCoinsMarketChart1h(Base):
     price = Column(Float, nullable=False)
     mcap = Column(Float, nullable=False)
     volume = Column(Float, nullable=False)
-    updated_at = Column(DateTime, nullable=False, default=datetime.utcnow)
+    updated_at = Column(DateTime, nullable=False, default=datetime.now(UTC))
+
+class DataCGCoinsMarketChart1d(Base):
+    __tablename__ = 'data_cg_coins_market_chart_1d'
+
+    id = Column(Integer, primary_key=True, index=True)
+    pair = Column(String, nullable=False)
+    time = Column(DateTime, nullable=False)
+    price = Column(Float, nullable=False)
+    mcap = Column(Float, nullable=False)
+    volume = Column(Float, nullable=False)
+    updated_at = Column(DateTime, nullable=False, default=datetime.now(UTC))
 
 class Logs(Base):
     __tablename__ = 'logs'
 
     id = Column(Integer, primary_key=True, index=True)
-    date = Column(DateTime, nullable=False, default=datetime.utcnow)
+    date = Column(DateTime, nullable=False, default=datetime.now(UTC))
     type = Column(String, nullable=False)
     emitter = Column(String, nullable=False)
     message = Column(String, nullable=False)

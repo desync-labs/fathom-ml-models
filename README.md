@@ -53,6 +53,7 @@ conda env create --prefix ./env --file conda_env.yml
 To run scheduler for pulling data:
 ```
 python -m app.data_workers.1_coingecko_historic
+python -m app.data_workers.2_coingecko_historic_1d
 ```
 
 To run scheduler for model training:
