@@ -66,6 +66,7 @@ python -m app.ml_models.prod.09_xdc_6m_from_xdc_7d_multi
 python -m app.ml_models.prod.10_cgo_1m_from_cgo_8h_multi
 python -m app.ml_models.prod.11_cgo_2m_from_cgo_8h_multi
 python -m app.ml_models.prod.12_cgo_3m_from_cgo_7d_multi
+python -m app.ml_models.prod.13_cgo_6m_from_cgo_7d_multi
 ```
 
 To run MLFlow:
