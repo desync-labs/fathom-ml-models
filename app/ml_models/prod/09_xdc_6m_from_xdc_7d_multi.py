@@ -57,7 +57,7 @@ OUTPUT_DESCRIPTION = "Predicted XDC price in the next 6 months."
 SOURCE_NAME = "data_cg_coins_market_chart_1d"
 SOURCE_COLUMNS = ["Time", "Price", "24h_Volume"]
 
-RETRAIN_INTERVAL = "12 hours"
+RETRAIN_INTERVAL = "3 hours"
 TRAIN_SET_RATIO = 0.9
 LAGS = 7
 
@@ -812,7 +812,7 @@ if __name__ == "__main__":
     scheduler = BlockingScheduler()
 
     # Schedule the task to run every hour with model_db_id as an argument
-    scheduler.add_job(scheduled_task, IntervalTrigger(hours=1))
+    scheduler.add_job(scheduled_task, IntervalTrigger(hours=3))
 
     print("Starting model training scheduler...")
     try:
