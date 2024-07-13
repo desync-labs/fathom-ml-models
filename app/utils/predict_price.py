@@ -1,12 +1,14 @@
-from app.models import DataCGCoinsMarketChart1h
+from app.models import DataCGCoinsMarketChart1h, DataCGCoinsMarketChart1d
 from app.utils.load_file import load_model_mlflow, load_scaler_mlflow
 import pandas as pd
 
-def predict_price(db, pair, model_name, lags):
+def predict_price(db, pair, model_name, lags, data_type="hourly"):
+    db_table = DataCGCoinsMarketChart1h if data_type == "hourly" else DataCGCoinsMarketChart1d
+
     # Load the data from db
-    records = db.query(DataCGCoinsMarketChart1h)\
-                .filter(DataCGCoinsMarketChart1h.pair == pair)\
-                .order_by(DataCGCoinsMarketChart1h.time.desc())\
+    records = db.query(db_table)\
+                .filter(db_table.pair == pair)\
+                .order_by(db_table.time.desc())\
                 .limit(lags)\
                 .all()
     
