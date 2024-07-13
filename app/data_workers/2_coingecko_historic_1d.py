@@ -60,7 +60,8 @@ def process_and_store_data(session: Session, asset_pair, data):
         volume = next((item[1] for item in data['total_volumes'] if item[0] == point[0]), None)
         timestamp = datetime.fromtimestamp(point[0] / 1000, UTC)
 
-        if not session.query(DataCGCoinsMarketChart1d).filter_by(time=timestamp).first():
+        # checking that there is no data point with such time already
+        if not session.query(DataCGCoinsMarketChart1d).filter_by(time=timestamp, pair=asset_pair).first():
             new_record = DataCGCoinsMarketChart1d(
                 pair=asset_pair,
                 time=timestamp,

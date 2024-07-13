@@ -55,7 +55,7 @@ def process_and_store_data(session: Session, asset_pair, data, last_time):
         last_time_hour_later = timestamp + timedelta(hours=1)
         last_time_hour_later = int(last_time_hour_later.timestamp() * 1000)
 
-    # Populate the dictionary with the earliest timestamp per hour
+    # Populate the dictionary with the earliest timestamp per hour (because it gives 5-min data for the last hour or day)
     for point in data['prices']:
         timestamp = datetime.fromtimestamp(point[0] / 1000, UTC)
         hour = timestamp.replace(minute=0, second=0, microsecond=0)
@@ -78,8 +78,8 @@ def process_and_store_data(session: Session, asset_pair, data, last_time):
             price = point[1]
             mcap = next((item[1] for item in data['market_caps'] if item[0] == point[0]), None)
             volume = next((item[1] for item in data['total_volumes'] if item[0] == point[0]), None)
-
-            if not session.query(DataCGCoinsMarketChart1h).filter_by(time=timestamp).first():
+            
+            if not session.query(DataCGCoinsMarketChart1h).filter_by(time=timestamp, pair=asset_pair).first():
                 new_record = DataCGCoinsMarketChart1h(
                     pair=asset_pair,
                     time=timestamp,
