@@ -83,7 +83,7 @@ def retrieve_data(asset_pair):
         if last_time:
             days_since_last_record = math.floor((datetime.now(UTC) - last_time).total_seconds() / 86400)
         else:
-            days_since_last_record = 366
+            days_since_last_record = 1095 # 3 years
 
         if(days_since_last_record > 0):
             data = fetch_data_from_api(days_since_last_record, asset_pair)
