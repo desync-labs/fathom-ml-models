@@ -24,6 +24,12 @@ conda activate ./env
 ```
 You need to activate the environment before running any command (except DB in docker)
 
+!!! Important !!!
+You need to downgrade `openssl` library to work with the DigitalOcean hosted Postgres DB:
+```
+conda install openssl=3.1.4
+```
+
 # Adding dependencies
 When adding dependencies, run the following command to update `dependenciex.txt` file:
 ```
