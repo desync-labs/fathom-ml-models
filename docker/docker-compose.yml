@@ -1,0 +1,50 @@
+version: '3.8'
+
+services:
+  mlflow:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.mlflow
+    ports:
+      - "5555:5555"  # Map port 8001 on the host to port 8001 in the container
+    volumes:
+      - ../data:/app/data # Bind mount local directory to container directory
+      - ../mlartifacts:/app/mlartifacts # Bind mount local directory to container directory
+      - ../mlruns:/app/mlruns # Bind mount local directory to container directory
+  api:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.api
+    ports:
+      - "8001:8001"
+    volumes:
+      - ../data:/app/data
+      - ../mlartifacts:/app/mlartifacts
+      - ../mlruns:/app/mlruns
+    depends_on:
+      - mlflow
+  
+  data-workers:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.data
+  models-xdc:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.models.xdc
+    volumes:
+      - ../data:/app/data
+      - ../mlartifacts:/app/mlartifacts
+      - ../mlruns:/app/mlruns
+    depends_on:
+      - mlflow
+  models-cgo:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.models.cgo
+    volumes:
+      - ../data:/app/data
+      - ../mlartifacts:/app/mlartifacts
+      - ../mlruns:/app/mlruns
+    depends_on:
+      - mlflow
