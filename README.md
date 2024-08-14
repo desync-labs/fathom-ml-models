@@ -9,7 +9,11 @@ docker build -t fathom_app .
 ```
 5. Launch the app in docker container: 
 ```
-docker run -d -p 8001:8001 -p 5555:5555 fathom_app
+docker run -d -p 8001:8001 -p 5555:5555 \
+  -v ./mlruns:/app/mlruns \
+  -v ./mlartifacts:/app/mlartifacts \
+  -v ./data:/app/data \
+  fathom_app
 ```
 
 
