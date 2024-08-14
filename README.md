@@ -1,5 +1,25 @@
-# Database
-Install docker and run this command to create and run Postgres DB:
+# PROD
+### Get started
+1. Install Docker
+2. Clone the project
+3. Create `.env` file from `.env.example` and fill required values.
+4. Build a Docker image: 
+```
+docker build -t fathom_app .
+```
+5. Launch the app in docker container: 
+```
+docker run -d -p 8001:8001 -p 5555:5555 fathom_app
+```
+
+
+# Development
+
+### Adding dependencies
+When adding dependencies, don't forget to add them in `dependencies.txt` file.
+
+## Database
+Run the following command to create a Postgres database locally with Docker:
 ```
 docker run -d \
   --name fathom_postgres \
@@ -10,76 +30,20 @@ docker run -d \
 postgres:16.2
 ```
 
-# Environment
-Before starting, install miniconda on your machine:
-https://docs.anaconda.com/free/miniconda/index.html
+## You can run individual scripts with the following commands
 
-To unpack conda environment:
-```
-conda env create --prefix ./env --file conda_env.yml
-```
-To activate conda environment:
-```
-conda activate ./env
-```
-You need to activate the environment before running any command (except DB in docker)
-
-!!! Important !!!
-You need to downgrade `openssl` library to work with the DigitalOcean hosted Postgres DB:
-```
-conda install openssl=3.1.4
-```
-
-# Adding dependencies
-When adding dependencies, run the following command to update `dependenciex.txt` file:
-```
-conda env export --prefix ./env --from-history > conda_env.yml
-```
-Also, run this command to generate a new `conda_env.yml` file (provide absolute path to the env folder in this project):
-```
-conda list --export > requirements.txt
-```
-
-And then to create a conda environment out of a yml file run the following:
-```
-conda env create --prefix ./env --file conda_env.yml
-```
-
-# Setup
-Run the following command to launch FastAPI server, MLFlow server, data workers and model training scripts. Each of the commands will run in a detached screen and can be attached and viewed later at any time.
-```
-bash run_all.sh
-```
-To stop and delete all screen sessions run the following command:
-```
-bash stop_all.sh
-```
-
-To run each script separately, follow the comands in the next sections.
-# FastAPI server
-To run DEV:
+#### FastAPI server
 ```
 uvicorn app.main:app --reload --port 8001
 ```
 
-To run PROD:
-```
-uvicorn app.main:app --host 0.0.0.0 --port 8001
-```
-
-# Data workers
-To run scheduler for pulling data:
+### Data workers
 ```
 python -m app.data_workers.1_coingecko_historic
 python -m app.data_workers.2_coingecko_historic_1d
 ```
 
-# DB Migrations
-
-Check `alembic/README.md` for database migration instructions.
-
-
-# Model training
+### Model training scripts
 To run scheduler for model training:
 ```
 python -m app.ml_models.prod.06_xdc_1m_from_xdc_8h_multi
@@ -93,12 +57,16 @@ python -m app.ml_models.prod.12_cgo_3m_from_cgo_7d_multi
 python -m app.ml_models.prod.13_cgo_6m_from_cgo_7d_multi
 ```
 
-# Logging with ML Flow
+### MLFlow server
 To run MLFlow:
 ```
 mlflow server --host 0.0.0.0 --port 5555
 ```
 
 # Other
+### DB Migrations
+Check `alembic/README.md` for database migration instructions.
+
+### Coingecko API
 To check the usage for Coingecko API:
 https://docs.coingecko.com/reference/api-usage

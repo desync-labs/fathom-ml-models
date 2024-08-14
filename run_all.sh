@@ -1,8 +1,5 @@
 #!/bin/bash
 
-# Path to your conda environment
-CONDA_ENV_PATH="./env"
-
 # Function to create a screen session and run a command
 create_session() {
     local session_name=$1
@@ -10,8 +7,6 @@ create_session() {
 
     screen -dmS $session_name bash -c "
         echo 'Starting session for $session_name'
-        source $(conda info --base)/etc/profile.d/conda.sh
-        conda activate $CONDA_ENV_PATH
         $python_command
         exec bash
     "
@@ -45,3 +40,6 @@ create_ml_session "cgo_3m" "python -m app.ml_models.prod.12_cgo_3m_from_cgo_7d_m
 create_ml_session "cgo_6m" "python -m app.ml_models.prod.13_cgo_6m_from_cgo_7d_multi"
 
 echo "All sessions have been created and started."
+
+# For the docker container to keep alive, this command will make the process going
+tail -f /dev/null
