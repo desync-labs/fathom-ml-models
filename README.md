@@ -74,3 +74,8 @@ Check `alembic/README.md` for database migration instructions.
 ### Coingecko API
 To check the usage for Coingecko API:
 https://docs.coingecko.com/reference/api-usage
+
+### Docker monitoring
+Follow this guide to setup Portainer for easy monitoring and interraction with docker containers: https://docs.portainer.io/start/install-ce/server/docker/linux
+
+Use Portainer `:2.20.3` version or later to avoid bug when connecting to a console.
