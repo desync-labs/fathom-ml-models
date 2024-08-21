@@ -166,5 +166,3 @@ app/ml_models/prod/data
 #MLFlow
 mlartifacts/
 mlruns/
-
-data/

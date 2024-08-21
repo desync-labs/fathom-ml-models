@@ -1,11 +1,15 @@
-Generic single-database configuration.
+## Generic single-database configuration
+
+When there are any changes in `models.py` file, you need to run `a;embic revision` command, followed by a `alembic upgrade` command.
+
+To run migration scripts, you need to have at least one running docker container, because the migration scripts will run within that container's environment. Here is an example for executing alembic migration commands inside a running `api` docker container.
 
 To generate migration scripts:
 ```
-alembic revision --autogenerate -m "Initial migration"
+docker exec api alembic revision --autogenerate -m "Initial migration"
 ```
 
 To run the generated script in the database:
 ```
-alembic upgrade head
+docker exec api alembic upgrade head
 ```

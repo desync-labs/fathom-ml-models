@@ -43,3 +43,11 @@ class DataWorkers(Base):
     last_ran_at = Column(DateTime, nullable=True, default=None)
     interval = Column(String, nullable=True)
     metadata_json = Column(JSON, nullable=True)
+
+class CachePrice(Base):
+    __tablename__ = 'cache_price'
+    
+    id = Column(Integer, primary_key=True, index=True)
+    model_name = Column(String, nullable=False)
+    price = Column(Float, nullable=False)
+    updated_at = Column(DateTime, nullable=False, default=datetime.now(UTC))

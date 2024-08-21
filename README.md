@@ -3,17 +3,9 @@
 1. Install Docker
 2. Clone the project
 3. Create `.env` file from `.env.example` and fill required values.
-4. Build a Docker image: 
+4. Build and run : 
 ```
-docker build -t fathom_app .
-```
-5. Launch the app in docker container: 
-```
-docker run -d -p 8001:8001 -p 5555:5555 \
-  -v ./mlruns:/app/mlruns \
-  -v ./mlartifacts:/app/mlartifacts \
-  -v ./data:/app/data \
-  fathom_app
+docker-compose -f docker/docker-compose.yml up -d --build
 ```
 
 
@@ -34,37 +26,54 @@ docker run -d \
 postgres:16.2
 ```
 
-## You can run individual scripts with the following commands
+## Running all
+To run all services, you can use the same docker compose command as when running production.
 
-#### FastAPI server
+## Run individual services
+
+### MLFlow server
+To run MLFlow:
 ```
-uvicorn app.main:app --reload --port 8001
+docker build -t mlflow -f docker/Dockerfile.mlflow .
+docker run -d --name mlflow -p 5555:5555 -v mlartifacts:/app/mlartifacts -v mlruns:/app/mlruns mlflow
+```
+
+### FastAPI server
+```
+docker build -t api -f docker/Dockerfile.api .
+docker run -d --name api -p 8001:8001 --link mlflow api
+<!-- uvicorn app.main:app --reload --port 8001 -->
 ```
 
 ### Data workers
 ```
-python -m app.data_workers.1_coingecko_historic
-python -m app.data_workers.2_coingecko_historic_1d
+docker build -t data-workers -f docker/Dockerfile.data .
+docker run -d --name data-workers data-workers
 ```
 
 ### Model training scripts
 To run scheduler for model training:
 ```
-python -m app.ml_models.prod.06_xdc_1m_from_xdc_8h_multi
-python -m app.ml_models.prod.07_xdc_2m_from_xdc_8h_multi
-python -m app.ml_models.prod.08_xdc_3m_from_xdc_8h_multi
-python -m app.ml_models.prod.09_xdc_6m_from_xdc_7d_multi
-
-python -m app.ml_models.prod.10_cgo_1m_from_cgo_8h_multi
-python -m app.ml_models.prod.11_cgo_2m_from_cgo_8h_multi
-python -m app.ml_models.prod.12_cgo_3m_from_cgo_7d_multi
-python -m app.ml_models.prod.13_cgo_6m_from_cgo_7d_multi
+docker build -t models-xdc -f docker/Dockerfile.models.xdc .
+docker run -d --name models-xdc --link mlflow models-xdc
 ```
 
-### MLFlow server
-To run MLFlow:
 ```
-mlflow server --host 0.0.0.0 --port 5555
+docker build -t models-cgo -f docker/Dockerfile.models.cgo .
+docker run -d --name models-cgo --link mlflow models-cgo
+```
+
+### Cache worker
+To run cache worker:
+```
+docker build -t cache -f docker/Dockerfile.cache .
+docker run -d --name cache --link mlflow cache
+```
+
+### Portainer
+```
+docker volume create portainer_data
+docker run -d -p 8000:8000 -p 9443:9443 --name portainer --restart=always -v /var/run/docker.sock:/var/run/docker.sock -v portainer_data:/data portainer/portainer-ce:2.20.3
 ```
 
 # Other
