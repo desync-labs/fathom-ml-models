@@ -131,6 +131,7 @@ def retrieve_data(asset_pair):
 
 # Function to be scheduled
 def scheduled_task():
+    session = SessionLocal()
     try:
         # retrieving the data
         retrieve_data("XDC-USD")
@@ -140,7 +141,6 @@ def scheduled_task():
         retrieve_data("CGO-USD")
 
         # Update the last_ran_at time for the worker
-        session = SessionLocal()
         worker_record = session.query(DataWorkers).filter_by(name=WORKER_NAME).first()
         if worker_record:
             worker_record.last_ran_at = datetime.now(UTC)
@@ -170,7 +170,6 @@ def scheduled_task():
 
 def check_and_create_worker():
     session = SessionLocal()
-    
     try:
         record = session.query(DataWorkers).filter_by(name=WORKER_NAME).first()
         
