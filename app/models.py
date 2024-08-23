@@ -51,3 +51,12 @@ class CachePrice(Base):
     model_name = Column(String, nullable=False)
     price = Column(Float, nullable=False)
     updated_at = Column(DateTime, nullable=False, default=datetime.now(UTC))
+
+class ModelTrainingQueue(Base):
+    __tablename__ = 'model_training_queue'
+
+    id = Column(Integer, primary_key=True, autoincrement=True)
+    model_name = Column(String, nullable=False)
+    priority = Column(Integer, nullable=False)
+    added_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    data_worker = Column(String, nullable=False)
