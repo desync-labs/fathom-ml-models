@@ -1,32 +1,29 @@
 #!/bin/bash
 
-# Function to create a screen session and run a command
-create_session() {
-    local session_name=$1
-    local python_command=$2
+# Function to create a tmux pane, name it, and run a command
+create_pane() {
+    local pane_number=$1
+    local pane_name=$2
+    local python_command=$3
 
-    screen -dmS $session_name bash -c "
-        echo 'Starting session for $session_name'
-        $python_command
-        exec bash
-    "
-    echo "Screen session '$session_name' created and running."
+    tmux select-pane -t $pane_number
+    tmux send-keys "tmux select-pane -T '$pane_name'" C-m
+    tmux send-keys "$python_command" C-m
 }
 
-# Function to create ML model sessions with delay
-create_ml_session() {
-    create_session "$1" "$2"
-    echo "Waiting for 4 minutes before starting the next ML model..."
-    sleep 480
-}
+# Create a new tmux session with 4 panes in a 2x2 layout
+tmux new-session -d -s "ml_xdc_models" -n "xdc_models"
 
-# XDC models with 8-minute intervals
-create_ml_session "xdc_1m" "python -m app.ml_models.prod.06_xdc_1m_from_xdc_8h_multi"
-create_ml_session "xdc_2m" "python -m app.ml_models.prod.07_xdc_2m_from_xdc_8h_multi"
-create_ml_session "xdc_3m" "python -m app.ml_models.prod.08_xdc_3m_from_xdc_8h_multi"
-create_ml_session "xdc_6m" "python -m app.ml_models.prod.09_xdc_6m_from_xdc_7d_multi"
+tmux split-window -h
+tmux split-window -v
+tmux select-pane -t 0
+tmux split-window -v
 
-echo "All XDC model training sessions have been created and started."
+# Run XDC models in each pane with descriptive names
+create_pane 0 "XDC_1M" "python -m app.ml_models.prod.06_xdc_1m_from_xdc_8h_multi"
+create_pane 1 "XDC_2M" "python -m app.ml_models.prod.07_xdc_2m_from_xdc_8h_multi"
+create_pane 2 "XDC_3M" "python -m app.ml_models.prod.08_xdc_3m_from_xdc_8h_multi"
+create_pane 3 "XDC_6M" "python -m app.ml_models.prod.09_xdc_6m_from_xdc_7d_multi"
 
-# For the docker container to keep alive, this command will make the process going
+# Prevent the container from exiting
 tail -f /dev/null

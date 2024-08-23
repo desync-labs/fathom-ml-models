@@ -1,35 +1,29 @@
 #!/bin/bash
 
-# Function to create a screen session and run a command
-create_session() {
-    local session_name=$1
-    local python_command=$2
+# Function to create a tmux pane, name it, and run a command
+create_pane() {
+    local pane_number=$1
+    local pane_name=$2
+    local python_command=$3
 
-    screen -dmS $session_name bash -c "
-        echo 'Starting session for $session_name'
-        $python_command
-        exec bash
-    "
-    echo "Screen session '$session_name' created and running."
+    tmux select-pane -t $pane_number
+    tmux send-keys "tmux select-pane -T '$pane_name'" C-m
+    tmux send-keys "$python_command" C-m
 }
 
-# Function to create ML model sessions with delay
-create_ml_session() {
-    create_session "$1" "$2"
-    echo "Waiting for 4 minutes before starting the next ML model..."
-    sleep 480
-}
+# Create a new tmux session with 4 panes in a 2x2 layout
+tmux new-session -d -s "ml_cgo_models" -n "cgo_models"
 
-# waiting for 4 minutes before starting
-sleep 240
+tmux split-window -h
+tmux split-window -v
+tmux select-pane -t 0
+tmux split-window -v
 
-# CGO models with 8-minute intervals
-create_ml_session "cgo_1m" "python -m app.ml_models.prod.10_cgo_1m_from_cgo_8h_multi"
-create_ml_session "cgo_2m" "python -m app.ml_models.prod.11_cgo_2m_from_cgo_8h_multi"
-create_ml_session "cgo_3m" "python -m app.ml_models.prod.12_cgo_3m_from_cgo_7d_multi"
-create_ml_session "cgo_6m" "python -m app.ml_models.prod.13_cgo_6m_from_cgo_7d_multi"
+# Run CGO models in each pane with descriptive names
+create_pane 0 "CGO_1M" "python -m app.ml_models.prod.10_cgo_1m_from_cgo_8h_multi"
+create_pane 1 "CGO_2M" "python -m app.ml_models.prod.11_cgo_2m_from_cgo_8h_multi"
+create_pane 2 "CGO_3M" "python -m app.ml_models.prod.12_cgo_3m_from_cgo_7d_multi"
+create_pane 3 "CGO_6M" "python -m app.ml_models.prod.13_cgo_6m_from_cgo_7d_multi"
 
-echo "All CGO model training sessions have been created and started."
-
-# For the docker container to keep alive, this command will make the process going
+# Prevent the container from exiting
 tail -f /dev/null

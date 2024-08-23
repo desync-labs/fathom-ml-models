@@ -8,8 +8,8 @@ ENV PYTHONUNBUFFERED=1
 # Create and set the working directory in the container
 WORKDIR /app
 
-# Update the package list and install screen
-RUN apt-get update && apt-get install -y screen
+# Update the package list and install tmux
+RUN apt-get update && apt-get install -y tmux
 
 # Clean up to reduce the image size
 RUN apt-get clean && rm -rf /var/lib/apt/lists/*
