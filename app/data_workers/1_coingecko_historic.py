@@ -5,6 +5,7 @@ import requests
 import math
 from sqlalchemy.orm import Session
 from app.models import DataCGCoinsMarketChart1h, Logs, DataWorkers
+from app.utils.model_training_queue import add_hourly_data_dependent_models
 import os
 from dotenv import load_dotenv
 from app.database import SessionLocal
@@ -95,7 +96,9 @@ def process_and_store_data(session: Session, asset_pair, data, last_time):
     return added_records
 
 def retrieve_data(asset_pair):
+    added_records = 0
     session = SessionLocal()
+
     try:
         last_time = get_last_record_time(session, asset_pair)
         if last_time:
@@ -128,17 +131,19 @@ def retrieve_data(asset_pair):
         session.close()
     print(f"{WORKER_NAME}: Scheduled task running at {datetime.now()}")
 
+    return added_records
+
 
 # Function to be scheduled
 def scheduled_task():
     session = SessionLocal()
     try:
         # retrieving the data
-        retrieve_data("XDC-USD")
-        retrieve_data("BTC-USD")
-        retrieve_data("ETH-USD")
-        retrieve_data("SOL-USD")
-        retrieve_data("CGO-USD")
+        total_datapoints_retrieved = 0
+
+        for pair in COINGECKO_IDS.keys():
+            result = retrieve_data(pair)
+            total_datapoints_retrieved = total_datapoints_retrieved + result
 
         # Update the last_ran_at time for the worker
         worker_record = session.query(DataWorkers).filter_by(name=WORKER_NAME).first()
@@ -152,7 +157,14 @@ def scheduled_task():
             )
             session.add(log_entry)
             session.commit()
+
             print(f"{WORKER_NAME}: Updated last_ran_at for worker")
+
+            # add models to a training queue
+            if total_datapoints_retrieved > 0:
+                add_hourly_data_dependent_models(session, WORKER_NAME)
+                print(f"{WORKER_NAME}: Added dependent models to model training queue.")
+            
     except Exception as e:
         session.rollback()
         print(f"{WORKER_NAME}: An error occurred while running scheduled task: {e}")
