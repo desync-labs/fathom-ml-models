@@ -751,6 +751,8 @@ def logging(
     print(f"Logged data and model in run {mlflow.active_run().info.run_id}")
 
 def scheduled_task():
+    scheduler_start_time = time.time()
+
     # Check if model should start training. If not, exiting.
     if not should_start_training(MODEL_NAME):
         return
@@ -814,12 +816,15 @@ def scheduled_task():
 
     set_model_status_done(MODEL_NAME)
 
+    scheduler_execution_time = time.time() - scheduler_start_time
+    time.sleep(max(0, 10 - scheduler_execution_time))
+
 if __name__ == "__main__":
     # Create an instance of the APPScheduler scheduler
     scheduler = BlockingScheduler()
 
     # Schedule the task to run every hour with model_db_id as an argument
-    scheduler.add_job(scheduled_task, IntervalTrigger(seconds=10), max_instances=1)
+    scheduler.add_job(scheduled_task, 'interval', seconds=0)
 
     print("Starting model training scheduler...")
     try:
