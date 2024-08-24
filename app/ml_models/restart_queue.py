@@ -12,4 +12,4 @@ if __name__ == "__main__":
     args = parser.parse_args()
     
     reset_training_status_to_pending(args.asset)
-    print(f"Replaced status for running {args.asset} models fromm TRAINING to PENDING")
+    print(f"Replaced status for running {args.asset} models from TRAINING to PENDING")

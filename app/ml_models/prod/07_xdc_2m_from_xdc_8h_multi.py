@@ -47,6 +47,7 @@ from sklearn.pipeline import make_pipeline
 sys.path.append(os.path.abspath(os.path.join('..', '..', '..')))
 from app.database import SessionLocal
 from app.models import Logs, DataCGCoinsMarketChart1h
+from app.utils.model_training_queue import should_start_training, set_model_status_training, set_model_status_done
 
 # Constants
 MODEL_NAME = "07_xdc_2m_from_xdc_8h_multi"
@@ -750,6 +751,12 @@ def logging(
     print(f"Logged data and model in run {mlflow.active_run().info.run_id}")
 
 def scheduled_task():
+    # Check if model should start training. If not, exiting.
+    if not should_start_training(MODEL_NAME):
+        return
+    
+    set_model_status_training(MODEL_NAME)
+    
     # 0. Starting MLFlow run
     start_time_general = time.time()
     mlflow.start_run()
@@ -805,6 +812,8 @@ def scheduled_task():
     # 7. Ending the MLFlow run
     mlflow.end_run()
 
+    set_model_status_done(MODEL_NAME)
+
 if __name__ == "__main__":
     scheduled_task()
 
@@ -812,7 +821,7 @@ if __name__ == "__main__":
     scheduler = BlockingScheduler()
 
     # Schedule the task to run every hour with model_db_id as an argument
-    scheduler.add_job(scheduled_task, IntervalTrigger(hours=1))
+    scheduler.add_job(scheduled_task, IntervalTrigger(seconds=10))
 
     print("Starting model training scheduler...")
     try:

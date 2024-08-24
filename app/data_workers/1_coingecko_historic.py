@@ -221,7 +221,7 @@ def check_and_create_worker():
 scheduler = BlockingScheduler()
 
 # Schedule the task to run every hour
-scheduler.add_job(scheduled_task, IntervalTrigger(minutes=30))
+scheduler.add_job(scheduled_task, IntervalTrigger(minutes=10))
 # scheduler.add_job(scheduled_task, IntervalTrigger(seconds=10))
 
 

@@ -79,6 +79,86 @@ def reset_training_status_to_pending(asset: str):
                 updated_at=datetime.now(UTC)
             )
         )
+
+        # Query to find all models with PENDING status for this model_name
+        pending_models = session.query(ModelTrainingQueue).filter_by(
+            model_name=model_name,
+            status=ModelTrainingStatus.PENDING
+        ).order_by(ModelTrainingQueue.added_at).all()
+
+        # If more than one PENDING model is found, delete the later ones
+        if len(pending_models) > 1:
+            # Keep the first one and delete the rest
+            for model in pending_models[1:]:
+                session.delete(model)
     
-    # Commit the transaction to apply changes
+    session.commit()
+
+# If the model is next in the list, it should start training.
+# If the model is not the first in the list, but the first model is already training for too long, it also should start training.
+# Otherwise it should not stat training.
+def should_start_training(model_name: str) -> bool:
+    session = SessionLocal()
+
+    # Get all non-DONE records, ordered by id
+    records = session.query(ModelTrainingQueue).filter(
+        ModelTrainingQueue.status != ModelTrainingStatus.DONE
+    ).order_by(ModelTrainingQueue.id).all()
+
+    # If there are no records, or the model is not in the list, return False
+    if not records or model_name not in [record.model_name for record in records]:
+        print("Current model is not in pending queue.")
+        return False
+
+    first_record = records[0]
+
+    # If the model is first in the list and is pending, it should start training
+    if first_record.model_name == model_name and first_record.status == ModelTrainingStatus.PENDING:
+        print("Current model is first in the pending queue, start training...")
+        return True
+
+    # If the first model is pending, the current model should not start training
+    if first_record.status == ModelTrainingStatus.PENDING:
+        print("Another model is about to start training.")
+        return False
+
+    # Calculate time difference between the first model's `updated_at` and now
+    time_diff_minutes = (datetime.now(UTC) - first_record.updated_at.replace(tzinfo=UTC)).total_seconds() / 60
+
+    # Find the position of the model in the list
+    position_in_list = next((i for i, record in enumerate(records) if record.model_name == model_name), None)
+
+    # If the first model has been training for too long, allow the current model to start
+    result = time_diff_minutes > position_in_list * PATIENCE_INTERVAL_MINUTES
+    if result:
+        print("Other models are training for too long, starting training...")
+    else:
+        print("Other models are currently training.")
+
+    return result
+
+def set_model_status_training(model_name):
+    session = SessionLocal()
+    session.execute(
+        update(ModelTrainingQueue)
+        .where(ModelTrainingQueue.model_name == model_name)
+        .where(ModelTrainingQueue.status == ModelTrainingStatus.PENDING)
+        .values(
+            status=ModelTrainingStatus.TRAINING,
+            updated_at=datetime.now(UTC)
+        )
+    )
+    session.commit()
+
+def set_model_status_done(model_name):
+    session = SessionLocal()
+    session.execute(
+        update(ModelTrainingQueue)
+        .where(ModelTrainingQueue.model_name == model_name)
+        .where(ModelTrainingQueue.status == ModelTrainingStatus.TRAINING)
+        .values(
+            status=ModelTrainingStatus.DONE,
+            updated_at=datetime.now(UTC)
+        )
+    )
     session.commit()
