@@ -68,31 +68,34 @@ def reset_training_status_to_pending(asset: str):
     
     session = SessionLocal()
 
-    # Iterate through dependent_models and update the status from TRAINING to PENDING if it matches
-    for model_name in dependent_models:
-        session.execute(
-            update(ModelTrainingQueue)
-            .where(ModelTrainingQueue.model_name == model_name)
-            .where(ModelTrainingQueue.status == ModelTrainingStatus.TRAINING)
-            .values(
-                status=ModelTrainingStatus.PENDING,
-                updated_at=datetime.now(UTC)
+    try:
+        # Iterate through dependent_models and update the status from TRAINING to PENDING if it matches
+        for model_name in dependent_models:
+            session.execute(
+                update(ModelTrainingQueue)
+                .where(ModelTrainingQueue.model_name == model_name)
+                .where(ModelTrainingQueue.status == ModelTrainingStatus.TRAINING)
+                .values(
+                    status=ModelTrainingStatus.PENDING,
+                    updated_at=datetime.now(UTC)
+                )
             )
-        )
 
-        # Query to find all models with PENDING status for this model_name
-        pending_models = session.query(ModelTrainingQueue).filter_by(
-            model_name=model_name,
-            status=ModelTrainingStatus.PENDING
-        ).order_by(ModelTrainingQueue.added_at).all()
+            # Query to find all models with PENDING status for this model_name
+            pending_models = session.query(ModelTrainingQueue).filter_by(
+                model_name=model_name,
+                status=ModelTrainingStatus.PENDING
+            ).order_by(ModelTrainingQueue.added_at).all()
 
-        # If more than one PENDING model is found, delete the later ones
-        if len(pending_models) > 1:
-            # Keep the first one and delete the rest
-            for model in pending_models[1:]:
-                session.delete(model)
-    
-    session.commit()
+            # If more than one PENDING model is found, delete the later ones
+            if len(pending_models) > 1:
+                # Keep the first one and delete the rest
+                for model in pending_models[1:]:
+                    session.delete(model)
+        
+        session.commit()
+    finally:
+        session.close()
 
 # If the model is next in the list, it should start training.
 # If the model is not the first in the list, but the first model is already training for too long, it also should start training.
@@ -101,9 +104,12 @@ def should_start_training(model_name: str) -> bool:
     session = SessionLocal()
 
     # Get all non-DONE records, ordered by id
-    records = session.query(ModelTrainingQueue).filter(
-        ModelTrainingQueue.status != ModelTrainingStatus.DONE
-    ).order_by(ModelTrainingQueue.id).all()
+    try:
+        records = session.query(ModelTrainingQueue).filter(
+            ModelTrainingQueue.status != ModelTrainingStatus.DONE
+        ).order_by(ModelTrainingQueue.id).all()
+    finally:
+        session.close()
 
     # If there are no records, or the model is not in the list, return False
     if not records or model_name not in [record.model_name for record in records]:
@@ -139,26 +145,34 @@ def should_start_training(model_name: str) -> bool:
 
 def set_model_status_training(model_name):
     session = SessionLocal()
-    session.execute(
-        update(ModelTrainingQueue)
-        .where(ModelTrainingQueue.model_name == model_name)
-        .where(ModelTrainingQueue.status == ModelTrainingStatus.PENDING)
-        .values(
-            status=ModelTrainingStatus.TRAINING,
-            updated_at=datetime.now(UTC)
+
+    try:
+        session.execute(
+            update(ModelTrainingQueue)
+            .where(ModelTrainingQueue.model_name == model_name)
+            .where(ModelTrainingQueue.status == ModelTrainingStatus.PENDING)
+            .values(
+                status=ModelTrainingStatus.TRAINING,
+                updated_at=datetime.now(UTC)
+            )
         )
-    )
-    session.commit()
+        session.commit()
+    finally:
+        session.close()
 
 def set_model_status_done(model_name):
     session = SessionLocal()
-    session.execute(
-        update(ModelTrainingQueue)
-        .where(ModelTrainingQueue.model_name == model_name)
-        .where(ModelTrainingQueue.status == ModelTrainingStatus.TRAINING)
-        .values(
-            status=ModelTrainingStatus.DONE,
-            updated_at=datetime.now(UTC)
+
+    try:
+        session.execute(
+            update(ModelTrainingQueue)
+            .where(ModelTrainingQueue.model_name == model_name)
+            .where(ModelTrainingQueue.status == ModelTrainingStatus.TRAINING)
+            .values(
+                status=ModelTrainingStatus.DONE,
+                updated_at=datetime.now(UTC)
+            )
         )
-    )
-    session.commit()
+        session.commit()
+    finally:
+        session.close()
