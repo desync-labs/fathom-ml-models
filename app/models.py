@@ -65,4 +65,4 @@ class ModelTrainingQueue(Base):
     added_at = Column(DateTime, default=datetime.now(UTC), nullable=False)
     updated_at = Column(DateTime, default=datetime.now(UTC), onupdate=datetime.now(UTC), nullable=False)
     data_worker = Column(String, nullable=False)
-    status = Column(Enum(ModelTrainingStatus), nullable=False)
+    status = Column(Enum(ModelTrainingStatus, name="model_training_status"), nullable=False)

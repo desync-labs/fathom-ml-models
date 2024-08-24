@@ -14,6 +14,9 @@ RUN apt-get update && apt-get install -y tmux
 # Clean up to reduce the image size
 RUN apt-get clean && rm -rf /var/lib/apt/lists/*
 
+# Create the ~/.tmux.conf file with the specified content
+RUN echo "set -g mouse on\nsetw -g mode-keys vi" > ~/.tmux.conf
+
 # Copy the requirements file into the container
 COPY requirements.txt /app/
 

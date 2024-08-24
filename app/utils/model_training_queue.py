@@ -1,20 +1,21 @@
-from app.models import ModelTrainingQueue
+from app.models import ModelTrainingQueue, ModelTrainingStatus
 from datetime import datetime, UTC
+from sqlalchemy import delete, asc
 
 PATIENCE_INTERVAL_MINUTES = 5
 
 HOURLY_DATA_DEPENDENT_MODELS = [
-    {"model": "06_xdc_1m_from_xdc_8h_multi", "priority": 1},
-    {"model": "07_xdc_2m_from_xdc_8h_multi", "priority": 3},
-    {"model": "08_xdc_3m_from_xdc_8h_multi", "priority": 5},
-    {"model": "10_cgo_1m_from_cgo_8h_multi", "priority": 2},
-    {"model": "11_cgo_2m_from_cgo_8h_multi", "priority": 4},
+    "06_xdc_1m_from_xdc_8h_multi",
+    "07_xdc_2m_from_xdc_8h_multi",
+    "08_xdc_3m_from_xdc_8h_multi",
+    "10_cgo_1m_from_cgo_8h_multi",
+    "11_cgo_2m_from_cgo_8h_multi",
 ]
 
 DAILY_DATA_DEPENDENT_MODELS = [
-    {"model": "09_xdc_6m_from_xdc_7d_multi", "priority": 1},
-    {"model": "12_cgo_3m_from_cgo_7d_multi", "priority": 2},
-    {"model": "13_cgo_6m_from_cgo_7d_multi", "priority": 4},
+    "09_xdc_6m_from_xdc_7d_multi",
+    "12_cgo_3m_from_cgo_7d_multi",
+    "13_cgo_6m_from_cgo_7d_multi",
 ]
 
 def add_hourly_data_dependent_models(db, data_worker):
@@ -23,13 +24,22 @@ def add_hourly_data_dependent_models(db, data_worker):
 def add_daily_data_dependent_models(db, data_worker):
     add_dependent_models(db, data_worker, DAILY_DATA_DEPENDENT_MODELS)
 
+# Adding models to the training queue unless there are already there and are PENDING
 def add_dependent_models(db, data_worker, dependent_models):
-    for model in dependent_models:
-        new_entry = ModelTrainingQueue(
-            model_name=model["model"],
-            priority=model["priority"],
-            added_at=datetime.now(UTC),
-            data_worker=data_worker
-        )
-        db.add(new_entry)
+    # Get the list of models from the database that are currently pending (querying just the model names)
+    pending_models = db.query(ModelTrainingQueue.model_name).filter_by(status=ModelTrainingStatus.PENDING).all()
+    pending_model_names = [model.model_name for model in pending_models]  # Extract model names from the result
+    
+    # Iterate over the dependent models
+    for model_name in dependent_models:
+        if model_name not in pending_model_names:
+            # If the model is not in the list of pending models, add it to the database
+            new_model_entry = ModelTrainingQueue(
+                model_name=model_name,
+                data_worker=data_worker,
+                status=ModelTrainingStatus.PENDING
+            )
+            db.add(new_model_entry)
+
+    # Commit the transaction to save the changes
     db.commit()
