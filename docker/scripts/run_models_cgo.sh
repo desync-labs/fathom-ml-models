@@ -1,5 +1,9 @@
 #!/bin/bash
 
+# Execute restart_queue script to make TRAINING models as PENDING
+ASSET="CGO"
+python -m app.ml_models.restart_queue "$ASSET"
+
 # Function to create a tmux pane, name it, and run a command
 create_pane() {
     local pane_number=$1

@@ -1,6 +1,7 @@
 from app.models import ModelTrainingQueue, ModelTrainingStatus
 from datetime import datetime, UTC
-from sqlalchemy import delete, asc
+from sqlalchemy import delete, asc, update
+from app.database import SessionLocal
 
 PATIENCE_INTERVAL_MINUTES = 5
 
@@ -14,6 +15,20 @@ HOURLY_DATA_DEPENDENT_MODELS = [
 
 DAILY_DATA_DEPENDENT_MODELS = [
     "09_xdc_6m_from_xdc_7d_multi",
+    "12_cgo_3m_from_cgo_7d_multi",
+    "13_cgo_6m_from_cgo_7d_multi",
+]
+
+XDC_DEPENDENT_MODELS = [
+    "06_xdc_1m_from_xdc_8h_multi",
+    "07_xdc_2m_from_xdc_8h_multi",
+    "08_xdc_3m_from_xdc_8h_multi",
+    "09_xdc_6m_from_xdc_7d_multi",
+]
+
+CGO_DEPENDENT_MODELS = [
+    "10_cgo_1m_from_cgo_8h_multi",
+    "11_cgo_2m_from_cgo_8h_multi",
     "12_cgo_3m_from_cgo_7d_multi",
     "13_cgo_6m_from_cgo_7d_multi",
 ]
@@ -43,3 +58,21 @@ def add_dependent_models(db, data_worker, dependent_models):
 
     # Commit the transaction to save the changes
     db.commit()
+
+def reset_training_status_to_pending(asset: str):
+    # Determine the dependent models based on the asset
+    dependent_models = XDC_DEPENDENT_MODELS if asset == "XDC" else CGO_DEPENDENT_MODELS
+    
+    session = SessionLocal()
+
+    # Iterate through dependent_models and update the status from TRAINING to PENDING if it matches
+    for model_name in dependent_models:
+        session.execute(
+            update(ModelTrainingQueue)
+            .where(ModelTrainingQueue.model_name == model_name)
+            .where(ModelTrainingQueue.status == ModelTrainingStatus.TRAINING)
+            .values(status=ModelTrainingStatus.PENDING)
+        )
+    
+    # Commit the transaction to apply changes
+    session.commit()
