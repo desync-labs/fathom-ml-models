@@ -48,11 +48,14 @@ def add_dependent_models(db, data_worker, dependent_models):
     # Iterate over the dependent models
     for model_name in dependent_models:
         if model_name not in pending_model_names:
+            curr_datetime = datetime.now(UTC)
             # If the model is not in the list of pending models, add it to the database
             new_model_entry = ModelTrainingQueue(
                 model_name=model_name,
                 data_worker=data_worker,
-                status=ModelTrainingStatus.PENDING
+                status=ModelTrainingStatus.PENDING,
+                updated_at=curr_datetime,
+                added_at=curr_datetime
             )
             db.add(new_model_entry)
 
@@ -71,7 +74,10 @@ def reset_training_status_to_pending(asset: str):
             update(ModelTrainingQueue)
             .where(ModelTrainingQueue.model_name == model_name)
             .where(ModelTrainingQueue.status == ModelTrainingStatus.TRAINING)
-            .values(status=ModelTrainingStatus.PENDING)
+            .values(
+                status=ModelTrainingStatus.PENDING,
+                updated_at=datetime.now(UTC)
+            )
         )
     
     # Commit the transaction to apply changes
