@@ -815,13 +815,11 @@ def scheduled_task():
     set_model_status_done(MODEL_NAME)
 
 if __name__ == "__main__":
-    scheduled_task()
-
     # Create an instance of the APPScheduler scheduler
     scheduler = BlockingScheduler()
 
     # Schedule the task to run every hour with model_db_id as an argument
-    scheduler.add_job(scheduled_task, IntervalTrigger(seconds=10))
+    scheduler.add_job(scheduled_task, IntervalTrigger(seconds=10), max_instances=1)
 
     print("Starting model training scheduler...")
     try:
