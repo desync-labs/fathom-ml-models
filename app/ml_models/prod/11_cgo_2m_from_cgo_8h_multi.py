@@ -43,6 +43,7 @@ from sklearn.gaussian_process import GaussianProcessRegressor
 from sklearn.gaussian_process.kernels import RBF, Matern, RationalQuadratic, ExpSineSquared
 from sklearn.neural_network import MLPRegressor
 from sklearn.pipeline import make_pipeline
+import logging
 
 sys.path.append(os.path.abspath(os.path.join('..', '..', '..')))
 from app.database import SessionLocal
@@ -651,7 +652,7 @@ def ratraining_whole(fresh_model, X, y):
     return scaler, model
 
 ## 6. Logging to MLFlow
-def logging(
+def logging_results(
         start_time_general,
         scaler,
         best_model_name,
@@ -751,8 +752,6 @@ def logging(
     print(f"Logged data and model in run {mlflow.active_run().info.run_id}")
 
 def scheduled_task():
-    scheduler_start_time = time.time()
-    
     # Check if model should start training. If not, exiting.
     if not should_start_training(MODEL_NAME):
         return
@@ -788,7 +787,7 @@ def scheduled_task():
     scaler, model = ratraining_whole(fresh_model, X, y)
 
     # 6. Logging and saving the model to MLFlow
-    logging(
+    logging_results(
         start_time_general,
         scaler,
         best_model_name,
@@ -816,15 +815,13 @@ def scheduled_task():
 
     set_model_status_done(MODEL_NAME)
 
-    scheduler_execution_time = time.time() - scheduler_start_time
-    time.sleep(max(0, 10 - scheduler_execution_time))
-
 if __name__ == "__main__":
     # Create an instance of the APPScheduler scheduler
+    logging.getLogger('apscheduler').setLevel(logging.ERROR)
     scheduler = BlockingScheduler()
 
     # Schedule the task to run every hour with model_db_id as an argument
-    scheduler.add_job(scheduled_task, 'interval', seconds=0)
+    scheduler.add_job(scheduled_task, IntervalTrigger(seconds=10), max_instances=1)
 
     print("Starting model training scheduler...")
     try:
