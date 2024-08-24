@@ -1,7 +1,7 @@
-from sqlalchemy import Column, Integer, String, Float, DateTime, Boolean, JSON, ForeignKey
-from sqlalchemy.orm import relationship
+from sqlalchemy import Column, Integer, String, Float, DateTime, Boolean, JSON, Enum
 from app.database import Base
 from datetime import datetime, UTC
+import enum
 
 class DataCGCoinsMarketChart1h(Base):
     __tablename__ = 'data_cg_coins_market_chart_1h'
@@ -52,11 +52,17 @@ class CachePrice(Base):
     price = Column(Float, nullable=False)
     updated_at = Column(DateTime, nullable=False, default=datetime.now(UTC))
 
+class ModelTrainingStatus(enum.Enum):
+    PENDING = "PENDING"
+    TRAINING = "TRAINING"
+    DONE = "DONE"
+
 class ModelTrainingQueue(Base):
     __tablename__ = 'model_training_queue'
 
     id = Column(Integer, primary_key=True, autoincrement=True)
     model_name = Column(String, nullable=False)
-    priority = Column(Integer, nullable=False)
-    added_at = Column(DateTime, default=datetime.utcnow, nullable=False)
+    added_at = Column(DateTime, default=datetime.now(UTC), nullable=False)
+    updated_at = Column(DateTime, default=datetime.now(UTC), onupdate=datetime.now(UTC), nullable=False)
     data_worker = Column(String, nullable=False)
+    status = Column(Enum(ModelTrainingStatus), nullable=False)
