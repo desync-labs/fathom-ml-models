@@ -2,6 +2,10 @@ from app.models import DataCGCoinsMarketChart1h, DataCGCoinsMarketChart1d
 from app.utils.load_file import load_model_mlflow, load_scaler_mlflow
 import pandas as pd
 
+# How many % up and down from the current price the predicted price can go
+# Acts as a guardrails against model halucination
+PRICE_GUARDRAIL_MARGIN = 0.3
+
 def predict_price(db, pair, model_name, lags, data_type="hourly"):
     db_table = DataCGCoinsMarketChart1h if data_type == "hourly" else DataCGCoinsMarketChart1d
 
@@ -20,6 +24,7 @@ def predict_price(db, pair, model_name, lags, data_type="hourly"):
     } for record in records])
     
     df = df.set_index('Time').sort_index()
+    curr_price = df.iloc[-1]['Price']
 
     # create lagged features
     lagged_data = {}
@@ -43,5 +48,13 @@ def predict_price(db, pair, model_name, lags, data_type="hourly"):
     # Make the prediction
     price = model.predict(df_scaled)
     price = float(price[0])
+
+    min_price = curr_price * (1 - PRICE_GUARDRAIL_MARGIN)
+    if price < min_price or price < 0:
+        return max(min_price, 0)
+
+    max_price = curr_price * (1 + PRICE_GUARDRAIL_MARGIN)
+    if price > max_price:
+        return max_price
 
     return price
