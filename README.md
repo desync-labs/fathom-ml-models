@@ -3,9 +3,13 @@
 1. Install Docker
 2. Clone the project
 3. Create `.env` file from `.env.example` and fill required values.
-4. Build and run : 
+*4. If there are currently running containers from docker compose, stop them with the following command:
 ```
-docker-compose -f docker/docker-compose.yml up -d --build
+docker compose -f docker/docker-compose.yml down
+```
+5. Build and run : 
+```
+docker compose -f docker/docker-compose.yml up -d --build
 ```
 
 

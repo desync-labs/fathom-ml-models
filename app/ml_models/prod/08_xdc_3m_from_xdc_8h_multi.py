@@ -24,7 +24,6 @@ from mlflow.models import infer_signature
 import optuna
 
 from sklearn.model_selection import RandomizedSearchCV, GridSearchCV, train_test_split
-from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import mean_squared_error, mean_absolute_error
 from sklearn.linear_model import (
     LinearRegression, Ridge, Lasso, ElasticNet, BayesianRidge, ARDRegression,
@@ -49,6 +48,7 @@ sys.path.append(os.path.abspath(os.path.join('..', '..', '..')))
 from app.database import SessionLocal
 from app.models import Logs, DataCGCoinsMarketChart1h
 from app.utils.model_training_queue import should_start_training, set_model_status_training, set_model_status_done
+from app.ml_models.utils import scale
 
 # Constants
 MODEL_NAME = "08_xdc_3m_from_xdc_8h_multi"
@@ -104,15 +104,6 @@ def load_data_from_db(pair):
         return df.drop(columns='Pair')
     finally:
         session.close()
-
-def scale(X):
-    # Initialize the StandardScaler
-    scaler = StandardScaler()
-
-    # Fit the scaler on the data
-    X_scaled = scaler.fit_transform(X)
-
-    return scaler, X_scaled
 
 ### 2. Pre-processing the data
 def data_pre_processing(df):
