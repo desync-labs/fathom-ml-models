@@ -33,11 +33,19 @@ jobs:
             echo "Navigating to the project directory..."
             cd fathom-ml-models/
 
-            echo "Fetching the latest changes directly with the access token..."
-            git fetch https://${GITHUB_ACTOR}:${GITHUB_TOKEN}@github.com/Into-the-Fathom/fathom-ml-models.git main
+            echo "Configuring Git credentials..."
+            git config --local credential.helper store
+            echo "https://${GITHUB_ACTOR}:${GITHUB_TOKEN}@github.com" > ~/.git-credentials
+
+            echo "Fetching the latest changes..."
+            git fetch origin main
 
             echo "Resetting the repository to the latest commit..."
-            git reset --hard FETCH_HEAD
+            git reset --hard origin/main
+
+            echo "Cleaning up Git credentials..."
+            git config --local --unset credential.helper
+            rm -f ~/.git-credentials
 
             echo "Shutting down the current Docker containers..."
             docker compose -f docker/docker-compose.yml down
