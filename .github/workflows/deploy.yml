@@ -38,10 +38,10 @@ jobs:
             echo "https://${GITHUB_ACTOR}:${GITHUB_TOKEN}@github.com" > ~/.git-credentials
 
             echo "Fetching the latest changes..."
-            git fetch origin main
+            git fetch origin master
 
             echo "Resetting the repository to the latest commit..."
-            git reset --hard origin/main
+            git reset --hard origin/master
 
             echo "Cleaning up Git credentials..."
             git config --local --unset credential.helper
