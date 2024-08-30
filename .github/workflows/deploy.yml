@@ -32,13 +32,13 @@ jobs:
 
             echo "Navigating to the project directory..."
             cd fathom-ml-models/
+            ls -la
 
             echo "Configuring Git credentials..."
             git config --local credential.helper store
             echo "https://${GITHUB_ACTOR}:${GITHUB_TOKEN}@github.com" > ~/.git-credentials
 
             echo "Fetching the latest changes..."
-            echo "Actor: ${GITHUB_ACTOR}"
             git fetch origin master
 
             echo "Resetting the repository to the latest commit..."
