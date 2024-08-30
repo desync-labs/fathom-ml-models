@@ -61,6 +61,7 @@ SOURCE_COLUMNS = ["Time", "Price", "24h_Volume"]
 
 RETRAIN_INTERVAL = "1 hour"
 TRAIN_SET_RATIO = 0.9
+N_TEST = 92 # Number of testing data points
 LAGS = 8
 
 OPTUNA_TRIALS = 30
@@ -146,7 +147,13 @@ def data_pre_processing(df):
     y = df_lagged[f'Price_in_{HOURS_AHEAD_TO_PREDICT}_h']
 
     # Split the data into training and testing datasets
-    X_train, X_test, y_train, y_test = train_test_split(X, y, train_size=TRAIN_SET_RATIO, random_state=42, shuffle=False)
+    n_train = len(df_lagged) - N_TEST
+
+    X_train = X[:n_train]
+    y_train = y[:n_train]
+
+    X_test = X[n_train:]
+    y_test = y[n_train:]
 
     print(f"{MODEL_NAME}: Shapes of X_train, y_train, X_test, y_test: {X_train.shape, y_train.shape, X_test.shape, y_test.shape}")
 
@@ -156,7 +163,7 @@ def data_pre_processing(df):
     # Scale the validation data
     X_test_scaled = scaler.transform(X_test)
 
-    return X, y, X_train_scaled, y_train, X_test_scaled, y_test
+    return n_train, X, y, X_train_scaled, y_train, X_test_scaled, y_test
 
 # helper function
 def parse_time(seconds):
@@ -672,7 +679,8 @@ def logging_results(
         optimization_results_df,
         random_search_total_time,
         random_search_top10_total_time,
-        bayes_opt_total_time
+        bayes_opt_total_time,
+        n_train
     ):
     # Save the scaler to a file
     if not os.path.exists('data'):
@@ -697,7 +705,8 @@ def logging_results(
     mlflow.set_tag("Lags", LAGS)
     mlflow.set_tag("Input description", INPUT_DESCRIPTION)
     mlflow.set_tag("Output description", OUTPUT_DESCRIPTION)
-    mlflow.set_tag("Train data ratio", TRAIN_SET_RATIO)
+    mlflow.set_tag("Train data points", n_train)
+    mlflow.set_tag("Test data points", N_TEST)
     mlflow.set_tag("Train interval", RETRAIN_INTERVAL)
     mlflow.set_tag("Source data name", SOURCE_NAME)
     mlflow.set_tag("Source data columns", SOURCE_COLUMNS)
@@ -766,7 +775,7 @@ def scheduled_task():
     df = load_data_from_db("CGO-USD")
 
     # 2. Pre-processing the data and splitting to training and test sets
-    X, y, X_train_scaled, y_train, X_test_scaled, y_test = data_pre_processing(df)
+    n_train, X, y, X_train_scaled, y_train, X_test_scaled, y_test = data_pre_processing(df)
 
     # 3. Testing different models and taking the best one (heaviest part)
     (best_model_name, 
@@ -807,7 +816,8 @@ def scheduled_task():
         optimization_results_df,
         random_search_total_time,
         random_search_top10_total_time,
-        bayes_opt_total_time
+        bayes_opt_total_time,
+        n_train
     )
 
     # 7. Ending the MLFlow run
