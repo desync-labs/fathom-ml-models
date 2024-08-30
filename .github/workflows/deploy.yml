@@ -35,9 +35,6 @@ jobs:
           ssh -o StrictHostKeyChecking=no $SERVER_USER@$SERVER_IP << EOF
             set -ex
 
-            export GITHUB_ACTOR="${GITHUB_ACTOR}"
-            export GITHUB_TOKEN="${GITHUB_TOKEN}"
-
             echo "Actor: ${GITHUB_ACTOR}"
             echo "Token: ${GITHUB_TOKEN}"
 
