@@ -1,0 +1,49 @@
+name: Deploy
+
+on:
+  push:
+    branches:
+      - main
+
+jobs:
+  deploy:
+    runs-on: ubuntu-latest
+    environment: Demo
+    
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v3
+
+      - name: Install SSH key
+        uses: shimataro/ssh-key-action@v2
+        with:
+          key: ${{ secrets.SSH_PRIVATE_KEY }}
+          known_hosts: ${{ secrets.KNOWN_HOSTS }}
+
+      - name: Deploy to server
+        env:
+          SERVER_IP: ${{ secrets.SERVER_IP }}
+          SERVER_USER: ${{ secrets.SERVER_USER }}
+          GITHUB_ACTOR: ${{ github.actor }}
+          GITHUB_TOKEN: ${{ secrets.GIT_ACCESS_TOKEN }}
+        run: |
+          ssh -o StrictHostKeyChecking=no $SERVER_USER@$SERVER_IP << 'EOF'
+            set -ex
+
+            echo "Navigating to the project directory..."
+            cd fathom-ml-models/
+
+            echo "Fetching the latest changes directly with the access token..."
+            git fetch https://${GITHUB_ACTOR}:${GITHUB_TOKEN}@github.com/Into-the-Fathom/fathom-ml-models.git main
+
+            echo "Resetting the repository to the latest commit..."
+            git reset --hard FETCH_HEAD
+
+            echo "Shutting down the current Docker containers..."
+            docker compose -f docker/docker-compose.yml down
+
+            echo "Building and starting Docker containers..."
+            docker compose -f docker/docker-compose.yml up -d --build
+
+            echo "Deployment complete."
+          EOF
