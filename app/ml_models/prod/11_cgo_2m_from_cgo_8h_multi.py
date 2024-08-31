@@ -48,7 +48,7 @@ sys.path.append(os.path.abspath(os.path.join('..', '..', '..')))
 from app.database import SessionLocal
 from app.models import Logs, DataCGCoinsMarketChart1h
 from app.utils.model_training_queue import should_start_training, set_model_status_training, set_model_status_done
-from app.ml_models.utils import scale, parse_time, load_hourly_data_from_db, model_eval, retraining_whole_model, logging_results
+from app.ml_models.utils import scale, parse_time, load_hourly_data_from_db, model_eval, retraining_whole_model, logging_results, data_pre_processing
 
 # Constants
 ASSET_PAIR = "CGO-USD"
@@ -74,57 +74,6 @@ np.random.seed(42)
 
 mlflow.set_tracking_uri(uri=os.getenv('MLFLOW_URL'))
 mlflow.set_experiment("2 months CGO prediction")
-
-### 2. Pre-processing the data
-def data_pre_processing(df):
-    # Checking missing values
-    print(f"{MODEL_NAME}: Total missing values - {df.isna().sum().sum()}")
-
-    # Create lagged features for the last 12 hours
-    def create_lagged_features(df, lags):
-        prediction_price_lag = HOURS_AHEAD_TO_PREDICT - 1
-
-        for lag in range(1, lags + 1):
-            df[f'Price_lag_{lag}'] = df['Price'].shift(lag)
-            df[f'24h_Volume_lag_{lag}'] = df['24h_Volume'].shift(lag)
-
-        df[f'Price_in_{HOURS_AHEAD_TO_PREDICT}_h'] = df['Price'].shift(-prediction_price_lag)
-        
-        # Drop rows with any NaN values created by the lagging process
-        df.dropna(inplace=True)
-        return df
-
-    df_lagged = create_lagged_features(df, lags=LAGS)
-    df_lagged = df_lagged.drop(columns="24h_Volume")
-    df_lagged = df_lagged.drop(columns="Price")
-
-    # Checking total and missing values
-    print(f"{MODEL_NAME}: Total records with lagged values: {len(df_lagged)}")
-    print(f"{MODEL_NAME}: Total missing values - {df_lagged.isna().sum().sum()}")
-
-    # Split the data to training, validation and testing datasets
-    df_lagged = df_lagged.sort_index(ascending=True)
-    X = df_lagged.drop(columns=f'Price_in_{HOURS_AHEAD_TO_PREDICT}_h')
-    y = df_lagged[f'Price_in_{HOURS_AHEAD_TO_PREDICT}_h']
-
-    # Split the data into training and testing datasets
-    n_train = len(df_lagged) - N_TEST
-
-    X_train = X[:n_train]
-    y_train = y[:n_train]
-
-    X_test = X[n_train:]
-    y_test = y[n_train:]
-
-    print(f"{MODEL_NAME}: Shapes of X_train, y_train, X_test, y_test: {X_train.shape, y_train.shape, X_test.shape, y_test.shape}")
-
-    # Fit and scale on the training data
-    scaler, X_train_scaled = scale(X_train)
-
-    # Scale the validation data
-    X_test_scaled = scaler.transform(X_test)
-
-    return n_train, X, y, X_train_scaled, y_train, X_test_scaled, y_test
 
 ### 3. Training the model
 def training_model(X_train_scaled, y_train, X_test_scaled, y_test):
@@ -596,7 +545,7 @@ def scheduled_task():
     df = load_hourly_data_from_db(MODEL_NAME, ASSET_PAIR)
 
     # 2. Pre-processing the data and splitting to training and test sets
-    n_train, X, y, X_train_scaled, y_train, X_test_scaled, y_test = data_pre_processing(df)
+    n_train, X, y, X_train_scaled, y_train, X_test_scaled, y_test = data_pre_processing(df, MODEL_NAME, LAGS, HOURS_AHEAD_TO_PREDICT, N_TEST)
 
     # 3. Testing different models and taking the best one (heaviest part)
     (best_model_name, 

@@ -71,6 +71,57 @@ def parse_time(seconds):
         return f"{seconds}s"
     else:
         return f"{int(minutes)}m {seconds}s"
+
+# Pre-processing the data
+def data_pre_processing(df, model_name, lags, time_ahead_to_predict, n_test):
+    # Checking missing values
+    print(f"{model_name}: Total missing values - {df.isna().sum().sum()}")
+
+    # Create lagged features for the last 12 hours
+    def create_lagged_features(df):
+        prediction_price_lag = time_ahead_to_predict - 1
+
+        for lag in range(1, lags + 1):
+            df[f'Price_lag_{lag}'] = df['Price'].shift(lag)
+            df[f'24h_Volume_lag_{lag}'] = df['24h_Volume'].shift(lag)
+
+        df[f'Price_in_{time_ahead_to_predict}'] = df['Price'].shift(-prediction_price_lag)
+        
+        # Drop rows with any NaN values created by the lagging process
+        df.dropna(inplace=True)
+        return df
+
+    df_lagged = create_lagged_features(df)
+    df_lagged = df_lagged.drop(columns="24h_Volume")
+    df_lagged = df_lagged.drop(columns="Price")
+
+    # Checking total and missing values
+    print(f"{model_name}: Total records with lagged values: {len(df_lagged)}")
+    print(f"{model_name}: Total missing values - {df_lagged.isna().sum().sum()}")
+
+    # Split the data to training, validation and testing datasets
+    df_lagged = df_lagged.sort_index(ascending=True)
+    X = df_lagged.drop(columns=f'Price_in_{time_ahead_to_predict}')
+    y = df_lagged[f'Price_in_{time_ahead_to_predict}']
+
+    # Split the data into training and testing datasets
+    n_train = len(df_lagged) - n_test
+
+    X_train = X[:n_train]
+    y_train = y[:n_train]
+
+    X_test = X[n_train:]
+    y_test = y[n_train:]
+
+    print(f"{model_name}: Shapes of X_train, y_train, X_test, y_test: {X_train.shape, y_train.shape, X_test.shape, y_test.shape}")
+
+    # Fit and scale on the training data
+    scaler, X_train_scaled = scale(X_train)
+
+    # Scale the validation data
+    X_test_scaled = scaler.transform(X_test)
+
+    return n_train, X, y, X_train_scaled, y_train, X_test_scaled, y_test
     
 # Predicting and Evaluating the model
 def model_eval(model_name, model, X_test_scaled, y_test):
