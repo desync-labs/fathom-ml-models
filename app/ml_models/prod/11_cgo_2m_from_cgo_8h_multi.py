@@ -48,7 +48,7 @@ sys.path.append(os.path.abspath(os.path.join('..', '..', '..')))
 from app.database import SessionLocal
 from app.models import Logs, DataCGCoinsMarketChart1h
 from app.utils.model_training_queue import should_start_training, set_model_status_training, set_model_status_done
-from app.ml_models.utils import scale, parse_time, load_hourly_data_from_db, model_eval, retraining_whole_model
+from app.ml_models.utils import scale, parse_time, load_hourly_data_from_db, model_eval, retraining_whole_model, logging_results
 
 # Constants
 ASSET_PAIR = "CGO-USD"
@@ -581,108 +581,6 @@ def training_model(X_train_scaled, y_train, X_test_scaled, y_test):
         bayes_opt_total_time
     )
 
-## 6. Logging to MLFlow
-def logging_results(
-        start_time_general,
-        scaler,
-        best_model_name,
-        model, 
-        mse, 
-        mae, 
-        rmse, 
-        mape, 
-        r2, 
-        X_train_scaled, 
-        y_pred, 
-        data_from, 
-        data_to,
-        random_search_all_model_variations_by_score, 
-        random_search_all_models_by_time,
-        random_search_top_10_models_by_score, 
-        optimization_results_df,
-        random_search_total_time,
-        random_search_top10_total_time,
-        bayes_opt_total_time,
-        n_train
-    ):
-    # Save the scaler to a file
-    if not os.path.exists('data'):
-        os.makedirs('data')
-
-    if not os.path.exists(f'data/{MODEL_NAME}'):
-        os.makedirs(f'data/{MODEL_NAME}')
-
-    scaler_path = f"data/{MODEL_NAME}/scaler.joblib"
-    joblib.dump(scaler, scaler_path)
-
-    end_time = time.time()
-    total_time = parse_time(end_time - start_time_general)
-
-    # Log the scaler as an additional artifact
-    mlflow.log_artifact(scaler_path, artifact_path="scaler")
-
-    # Set tags
-    mlflow.set_tag("Model name", MODEL_NAME)
-    mlflow.set_tag("mlflow.note.content", MODEL_DESCRIPTION)
-    mlflow.set_tag("Model type", best_model_name)
-    mlflow.set_tag("Lags", LAGS)
-    mlflow.set_tag("Input description", INPUT_DESCRIPTION)
-    mlflow.set_tag("Output description", OUTPUT_DESCRIPTION)
-    mlflow.set_tag("Train data points", n_train)
-    mlflow.set_tag("Test data points", N_TEST)
-    mlflow.set_tag("Train interval", RETRAIN_INTERVAL)
-    mlflow.set_tag("Source data name", SOURCE_NAME)
-    mlflow.set_tag("Source data columns", SOURCE_COLUMNS)
-    mlflow.set_tag("Source data time form", data_from)
-    mlflow.set_tag("Source data time to", data_to)
-
-    # Logging time
-    mlflow.set_tag("Random Search total time", random_search_total_time)
-    mlflow.set_tag("Random Search top10 moels time", random_search_top10_total_time)
-    mlflow.set_tag("Bayesian optimization time", bayes_opt_total_time)
-    mlflow.set_tag("Total time", total_time)
-
-    # Save intermediate results
-    tmp_dict = random_search_all_model_variations_by_score.to_dict(orient="records")
-    mlflow.log_dict(tmp_dict, "results/random_search_all_model_variations_by_score.json")
-
-    tmp_dict = random_search_all_models_by_time.to_dict(orient="records")
-    mlflow.log_dict(tmp_dict, "results/random_search_all_models_by_time.json")
-
-    tmp_dict = random_search_top_10_models_by_score.to_dict(orient="records")
-    mlflow.log_dict(tmp_dict, "results/random_search_top_10_models_by_score.json")
-
-    tmp_dict = optimization_results_df.to_dict(orient="records")
-    mlflow.log_dict(tmp_dict, "results/optimization_results_df.json")
-    
-    # Log parameters
-    params = model.get_params()
-    mlflow.log_params(params)
-    
-    # Log metrics
-    mlflow.log_metric("mse", mse)
-    mlflow.log_metric("mae", mae)
-    mlflow.log_metric("rmse", rmse)
-    mlflow.log_metric("mape", mape)
-    mlflow.log_metric("r2", r2)
-    
-    # Log the model
-    signature = infer_signature(X_train_scaled, y_pred)
-    model_info = mlflow.sklearn.log_model(
-    sk_model=model,
-    artifact_path=best_model_name,
-    signature=signature,
-    input_example=X_train_scaled,
-    registered_model_name=MODEL_NAME,
-    )
-
-    # Removing the temp scaler file
-    if os.path.exists(scaler_path):
-        os.remove(scaler_path)
-        
-    # Print the run ID
-    print(f"Logged data and model in run {mlflow.active_run().info.run_id}")
-
 def scheduled_task():
     # Check if model should start training. If not, exiting.
     if not should_start_training(MODEL_NAME):
@@ -719,28 +617,44 @@ def scheduled_task():
     scaler, model = retraining_whole_model(fresh_model, X, y)
 
     # 6. Logging and saving the model to MLFlow
+    params = {
+        "model_name": MODEL_NAME,
+        "model_description": MODEL_DESCRIPTION,
+        "start_time_general": start_time_general,
+        "best_model_name": best_model_name,
+        "lags": LAGS,
+        "input_description": INPUT_DESCRIPTION,
+        "output_description": OUTPUT_DESCRIPTION,
+        "n_train": n_train,
+        "n_test": N_TEST,
+        "source_name": SOURCE_NAME,
+        "source_columns": SOURCE_COLUMNS,
+        "data_from": df.index.min().isoformat(),
+        "data_to": df.index.max().isoformat(),
+        "random_search_total_time": random_search_total_time,
+        "random_search_top10_total_time": random_search_top10_total_time,
+        "bayes_opt_total_time": bayes_opt_total_time,
+    }
+
+    metrics = {
+        "mse": mse,
+        "mae": mae,
+        "rmse": rmse,
+        "mape": mape,
+        "r2": r2,
+    }
+
     logging_results(
-        start_time_general,
-        scaler,
-        best_model_name,
-        model, 
-        mse, 
-        mae, 
-        rmse, 
-        mape, 
-        r2, 
+        params, 
+        metrics, 
+        scaler, 
+        model,
         X_train_scaled, 
-        y_pred, 
-        df.index.min().isoformat(), 
-        df.index.max().isoformat(),
+        y_pred,
         random_search_all_model_variations_by_score, 
         random_search_all_models_by_time,
         random_search_top_10_models_by_score, 
-        optimization_results_df,
-        random_search_total_time,
-        random_search_top10_total_time,
-        bayes_opt_total_time,
-        n_train
+        optimization_results_df
     )
 
     # 7. Ending the MLFlow run

@@ -1,5 +1,11 @@
+import os
+import time
 import pandas as pd
 import numpy as np
+import joblib
+import mlflow
+from mlflow.models import infer_signature
+
 from sklearn.preprocessing import StandardScaler
 from sklearn.metrics import mean_squared_error, mean_absolute_error
 
@@ -82,3 +88,96 @@ def model_eval(model_name, model, X_test_scaled, y_test):
     print(f"{model_name}: MSE - {mse:.8f}; MAE - {mae:.8f}; RMSE - {rmse:.8f}; MAPE - {mape:.2f}%; R2 - {r2 * 100:.2f}%")
 
     return mse, mae, rmse, mape, r2, y_pred
+
+# Logging to MLFlow
+def logging_results(
+        params,
+        metrics,
+        scaler,
+        model,
+        X_train_scaled, 
+        y_pred,
+        random_search_all_model_variations_by_score, 
+        random_search_all_models_by_time,
+        random_search_top_10_models_by_score, 
+        optimization_results_df,
+    ):
+    model_name = params["model_name"]
+    best_model_name = params["best_model_name"]
+
+    # Save the scaler to a file
+    if not os.path.exists('data'):
+        os.makedirs('data')
+
+    if not os.path.exists(f'data/{model_name}'):
+        os.makedirs(f'data/{model_name}')
+
+    scaler_path = f"data/{model_name}/scaler.joblib"
+    joblib.dump(scaler, scaler_path)
+
+    end_time = time.time()
+    total_time = parse_time(end_time - params["start_time_general"])
+
+    # Log the scaler as an additional artifact
+    mlflow.log_artifact(scaler_path, artifact_path="scaler")
+
+    # Set tags
+    mlflow.set_tag("Model name", model_name)
+    mlflow.set_tag("mlflow.note.content", params["model_description"])
+    mlflow.set_tag("Model type", best_model_name)
+    mlflow.set_tag("Lags", params["lags"])
+    mlflow.set_tag("Input description", params["input_description"])
+    mlflow.set_tag("Output description", params["output_description"])
+    mlflow.set_tag("Train data points", params["n_train"])
+    mlflow.set_tag("Test data points", params["n_test"])
+    mlflow.set_tag("Source data name", params["source_name"])
+    mlflow.set_tag("Source data columns", params["source_columns"])
+    mlflow.set_tag("Source data time form", params["data_from"])
+    mlflow.set_tag("Source data time to", params["data_to"])
+
+    # Logging time
+    mlflow.set_tag("Random Search total time", params["random_search_total_time"])
+    mlflow.set_tag("Random Search top10 moels time", params["random_search_top10_total_time"])
+    mlflow.set_tag("Bayesian optimization time", params["bayes_opt_total_time"])
+    mlflow.set_tag("Total time", total_time)
+
+    # Save intermediate results
+    tmp_dict = random_search_all_model_variations_by_score.to_dict(orient="records")
+    mlflow.log_dict(tmp_dict, "results/random_search_all_model_variations_by_score.json")
+
+    tmp_dict = random_search_all_models_by_time.to_dict(orient="records")
+    mlflow.log_dict(tmp_dict, "results/random_search_all_models_by_time.json")
+
+    tmp_dict = random_search_top_10_models_by_score.to_dict(orient="records")
+    mlflow.log_dict(tmp_dict, "results/random_search_top_10_models_by_score.json")
+
+    tmp_dict = optimization_results_df.to_dict(orient="records")
+    mlflow.log_dict(tmp_dict, "results/optimization_results_df.json")
+    
+    # Log parameters
+    model_params = model.get_params()
+    mlflow.log_params(model_params)
+    
+    # Log metrics
+    mlflow.log_metric("mse", metrics["mse"])
+    mlflow.log_metric("mae", metrics["mae"])
+    mlflow.log_metric("rmse", metrics["rmse"])
+    mlflow.log_metric("mape", metrics["mape"])
+    mlflow.log_metric("r2", metrics["r2"])
+    
+    # Log the model
+    signature = infer_signature(X_train_scaled, y_pred)
+    model_info = mlflow.sklearn.log_model(
+        sk_model=model,
+        artifact_path=best_model_name,
+        signature=signature,
+        input_example=X_train_scaled,
+        registered_model_name=model_name,
+    )
+
+    # Removing the temp scaler file
+    if os.path.exists(scaler_path):
+        os.remove(scaler_path)
+        
+    # Print the run ID
+    print(f"Logged data and model in run {mlflow.active_run().info.run_id}")
