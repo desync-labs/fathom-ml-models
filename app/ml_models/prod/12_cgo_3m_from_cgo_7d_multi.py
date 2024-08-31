@@ -48,9 +48,10 @@ sys.path.append(os.path.abspath(os.path.join('..', '..', '..')))
 from app.database import SessionLocal
 from app.models import Logs, DataCGCoinsMarketChart1d
 from app.utils.model_training_queue import should_start_training, set_model_status_training, set_model_status_done
-from app.ml_models.utils import scale
+from app.ml_models.utils import scale, parse_time, load_daily_data_from_db
 
 # Constants
+ASSET_PAIR = "CGO-USD"
 MODEL_NAME = "12_cgo_3m_from_cgo_7d_multi"
 MODEL_DESCRIPTION = "Predicting CGO price for the next 3 months from the last 7 days (daily) market data."
 INPUT_DESCRIPTION = "Last 7 days of daily data of CGO price and 24-volume."
@@ -60,7 +61,6 @@ SOURCE_NAME = "data_cg_coins_market_chart_1d"
 SOURCE_COLUMNS = ["Time", "Price", "24h_Volume"]
 
 RETRAIN_INTERVAL = "3 hours"
-TRAIN_SET_RATIO = 0.9
 N_TEST = 74 # Number of testing data points
 LAGS = 7
 
@@ -74,36 +74,6 @@ np.random.seed(42)
 
 mlflow.set_tracking_uri(uri=os.getenv('MLFLOW_URL'))
 mlflow.set_experiment("3 months CGO prediction")
-
-## 1. Loading the data
-def load_data_from_db(pair):
-    session = SessionLocal()
-    try:
-        data = session.query(DataCGCoinsMarketChart1d)\
-            .filter(DataCGCoinsMarketChart1d.pair == pair)\
-            .order_by(DataCGCoinsMarketChart1d.time.desc())\
-            .all()
-        
-        print(f"{MODEL_NAME}: Data loaded.")
-        
-        df = pd.DataFrame([{
-            'Time': record.time,
-            'Pair': record.pair,
-            'Price': record.price,
-            '24h_Volume': record.volume
-        } for record in data])
-        
-        df.set_index('Time', inplace=True)
-        df.sort_index(ascending=True, inplace=True)
-        print(f"{MODEL_NAME}: Total records values: {len(df)}")
-
-        # Validating no redundant data
-        print(f"{MODEL_NAME}: Non CGO-USD records - {len(df[df["Pair"] != "CGO-USD"])}")
-
-        # Dropping Pair column
-        return df.drop(columns='Pair')
-    finally:
-        session.close()
 
 ### 2. Pre-processing the data
 def data_pre_processing(df):
@@ -155,17 +125,6 @@ def data_pre_processing(df):
     X_test_scaled = scaler.transform(X_test)
 
     return n_train, X, y, X_train_scaled, y_train, X_test_scaled, y_test
-
-# helper function
-def parse_time(seconds):
-    minutes, seconds = divmod(seconds, 60)
-    minutes = int(minutes)
-    seconds = round(seconds)
-
-    if minutes == 0:
-        return f"{seconds}s"
-    else:
-        return f"{int(minutes)}m {seconds}s"
 
 ### 3. Training the model
 def training_model(X_train_scaled, y_train, X_test_scaled, y_test):
@@ -763,7 +722,7 @@ def scheduled_task():
     mlflow.start_run()
 
     # 1. loading the data
-    df = load_data_from_db("CGO-USD")
+    df = load_daily_data_from_db(MODEL_NAME, ASSET_PAIR)
 
     # 2. Pre-processing the data and splitting to training and test sets
     n_train, X, y, X_train_scaled, y_train, X_test_scaled, y_test = data_pre_processing(df)
