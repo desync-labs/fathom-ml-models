@@ -48,7 +48,7 @@ sys.path.append(os.path.abspath(os.path.join('..', '..', '..')))
 from app.database import SessionLocal
 from app.models import Logs, DataCGCoinsMarketChart1h
 from app.utils.model_training_queue import should_start_training, set_model_status_training, set_model_status_done
-from app.ml_models.utils import scale, parse_time, load_hourly_data_from_db
+from app.ml_models.utils import scale, parse_time, load_hourly_data_from_db, model_eval, retraining_whole_model
 
 # Constants
 ASSET_PAIR = "CGO-USD"
@@ -581,33 +581,6 @@ def training_model(X_train_scaled, y_train, X_test_scaled, y_test):
         bayes_opt_total_time
     )
 
-## 4. Predicting and Evaluating the model
-def model_eval(model, X_test_scaled, y_test):
-    # Predicting
-    y_pred = model.predict(X_test_scaled)
-
-    # Calculating performance metrics
-    mse = mean_squared_error(y_test, y_pred)
-    mae = mean_absolute_error(y_test, y_pred)
-    rmse = np.sqrt(mse)
-    mape = np.mean(np.abs((y_test - y_pred) / y_test)) * 100  # MAPE as a percentage
-    r2 = model.score(X_test_scaled, y_test)
-
-    # Print results
-    print(f"{MODEL_NAME}: MSE - {mse:.8f}; MAE - {mae:.8f}; RMSE - {rmse:.8f}; MAPE - {mape:.2f}%; R2 - {r2 * 100:.2f}%")
-
-    return mse, mae, rmse, mape, r2, y_pred
-
-## 5. Retraining on the whole dataset
-def ratraining_whole(fresh_model, X, y):
-    # Scale data
-    scaler, X_scaled = scale(X)
-
-    # Train model on the whole scaled dataset
-    model = fresh_model.fit(X_scaled, y)
-
-    return scaler, model
-
 ## 6. Logging to MLFlow
 def logging_results(
         start_time_general,
@@ -740,10 +713,10 @@ def scheduled_task():
     bayes_opt_total_time) = training_model(X_train_scaled, y_train, X_test_scaled, y_test)
 
     # 4. Evaluating the best model
-    mse, mae, rmse, mape, r2, y_pred = model_eval(model, X_test_scaled, y_test)
+    mse, mae, rmse, mape, r2, y_pred = model_eval(MODEL_NAME, model, X_test_scaled, y_test)
 
     # 5. Retraining the best model on the whole dataset
-    scaler, model = ratraining_whole(fresh_model, X, y)
+    scaler, model = retraining_whole_model(fresh_model, X, y)
 
     # 6. Logging and saving the model to MLFlow
     logging_results(
