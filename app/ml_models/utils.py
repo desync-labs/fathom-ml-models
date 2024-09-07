@@ -542,10 +542,11 @@ def training_model(X_train_scaled, y_train, X_test_scaled, y_test):
             # Record result for the current fold
             end_time = time.time()
             time_diff = end_time - start_time
+            score = sum(score_results) / len(score_results)
             results.append({
                 'model': model_name,
                 'params': {},  # No hyperparameters in this case
-                'mse_score': sum(score_results) / len(score_results), # average from the scores from each cross-validation folds
+                'mse_score': score, # average from the scores from each cross-validation folds
                 'time_spent_seconds': time_diff,
             })
 
