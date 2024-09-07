@@ -28,8 +28,10 @@ from sklearn.metrics import mean_squared_error, mean_absolute_error
 
 from app.database import SessionLocal
 from app.models import DataCGCoinsMarketChart1h, DataCGCoinsMarketChart1d
+from sklearn.model_selection import TimeSeriesSplit
 
 # Constants
+CROSS_VAL_SPLIT = 5
 OPTUNA_TRIALS = 30
 RANDOM_SEARCH_N_ITER = 10
 PRUNER_PATIENCE = 5
@@ -482,6 +484,9 @@ def training_model(X_train_scaled, y_train, X_test_scaled, y_test):
     results = []
     random_search_start_time = time.time()
 
+    # Training data being split for window cross-validation (specific for time series type of data)
+    tscv = TimeSeriesSplit(n_splits=CROSS_VAL_SPLIT)
+
     # Train and test each model with random search
     for model_name, model_dict in models.items():
         model = model_dict["model"]
@@ -495,7 +500,7 @@ def training_model(X_train_scaled, y_train, X_test_scaled, y_test):
                 model, 
                 param_distributions, 
                 n_iter=RANDOM_SEARCH_N_ITER, 
-                cv=5, 
+                cv=tscv,
                 scoring='neg_mean_squared_error', 
                 random_state=42,
                 n_jobs=-1
@@ -519,21 +524,29 @@ def training_model(X_train_scaled, y_train, X_test_scaled, y_test):
 
             print(f"{model_name} - Best Params: {best_params} - MSE: {score:.10f} - Time Spent: {parse_time(time_diff)} seconds")
         else:
-            # Directly fit the model if no hyperparameters to tune
+            # Manually fit the model with sliding window cross-validation
+            score_results = []
             best_model = model
-            best_model.fit(X_train_scaled, y_train)
+            for train_index, test_index in tscv.split(X_train_scaled):
+                X_train_fold, X_test_fold = X_train_scaled[train_index], X_train_scaled[test_index]
+                y_train_fold, y_test_fold = y_train[train_index], y_train[test_index]
+                
+                best_model.fit(X_train_fold, y_train_fold)
 
-            # Adding a single result entry for models without hyperparameters
-            y_pred = best_model.predict(X_test_scaled)
-            score = mean_squared_error(y_test, y_pred)
+                # Predict on the test fold and collect results
+                y_pred_fold = best_model.predict(X_test_fold)
+                score_fold = mean_squared_error(y_test_fold, y_pred_fold)
+
+                score_results.append(score_fold)
+            
+            # Record result for the current fold
             end_time = time.time()
             time_diff = end_time - start_time
-
             results.append({
                 'model': model_name,
-                'params': {},
-                'mse_score': score,
-                'time_spent_seconds': time_diff
+                'params': {},  # No hyperparameters in this case
+                'mse_score': sum(score_results) / len(score_results), # average from the scores from each cross-validation folds
+                'time_spent_seconds': time_diff,
             })
 
             print(f"{model_name} - MSE: {score:.10f} - Time Spent: {parse_time(time_diff)} seconds")
