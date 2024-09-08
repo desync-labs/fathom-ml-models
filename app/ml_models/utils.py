@@ -570,8 +570,6 @@ def training_model(X_train_scaled, y_train, X_test_scaled, y_test):
     random_search_top10_total_time = parse_time(random_search_top_10_models_by_score["time_spent_seconds"].sum())
     print(f"Random search top10 time: {random_search_top10_total_time}")
 
-    optuna.logging.set_verbosity(optuna.logging.WARNING)
-
     # Define a function to perform Optuna optimization for a given model and its hyperparameters
     def objective(trial, model_class, param_distributions, best_params):
         model_params = {}
@@ -635,6 +633,7 @@ def training_model(X_train_scaled, y_train, X_test_scaled, y_test):
             best_params = row['params']
             pruner = optuna.pruners.PatientPruner(optuna.pruners.MedianPruner(), patience=PRUNER_PATIENCE)
             study = optuna.create_study(direction='minimize', pruner=pruner)
+            optuna.logging.set_verbosity(optuna.logging.WARNING)
             study.optimize(lambda trial: objective(trial, model_class, param_distributions, best_params), n_trials=OPTUNA_TRIALS)
             
             # Store the results
