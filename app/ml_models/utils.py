@@ -268,13 +268,13 @@ def training_model(X_train_scaled, y_train, X_test_scaled, y_test):
         "RidgeRegression": {
             "model": Ridge(),
             "params": {
-                'alpha': [0.01, 0.1, 1.0, 10.0, 30.0, 50.0, 70.0, 100.0]
+                'alpha': [0.01, 0.1, 1.0, 10.0, 15.0, 30.0, 50.0, 70.0, 100.0, 200.0]
             }
         },
         "LassoRegression": {
             "model": Lasso(),
             "params": {
-                'alpha': [0.01, 0.1, 1.0, 10.0, 30.0, 50.0, 70.0, 100.0]
+                'alpha': [0.01, 0.1, 1.0, 10.0, 15.0, 30.0, 50.0, 70.0, 100.0, 200.0]
             }
         },
         "ElasticNet": {
@@ -287,7 +287,7 @@ def training_model(X_train_scaled, y_train, X_test_scaled, y_test):
         "BayesianRidge": {
             "model": BayesianRidge(),
             "params": {
-                'n_iter': [100, 300, 500, 1000],
+                'max_iter': [100, 300, 500, 1000],
                 'alpha_1': [1e-6, 1e-5, 1e-4, 1e-3],
                 'alpha_2': [1e-6, 1e-5, 1e-4, 1e-3],
                 'lambda_1': [1e-6, 1e-5, 1e-4, 1e-3],
@@ -297,7 +297,7 @@ def training_model(X_train_scaled, y_train, X_test_scaled, y_test):
         "ARDRegression": {
             "model": ARDRegression(),
             "params": {
-                'n_iter': [100, 300, 500, 1000],
+                'max_iter': [100, 300, 500, 1000],
                 'alpha_1': [1e-6, 1e-5, 1e-4, 1e-3],
                 'alpha_2': [1e-6, 1e-5, 1e-4, 1e-3],
                 'lambda_1': [1e-6, 1e-5, 1e-4, 1e-3],
@@ -529,7 +529,7 @@ def training_model(X_train_scaled, y_train, X_test_scaled, y_test):
             best_model = model
             for train_index, test_index in tscv.split(X_train_scaled):
                 X_train_fold, X_test_fold = X_train_scaled[train_index], X_train_scaled[test_index]
-                y_train_fold, y_test_fold = y_train[train_index], y_train[test_index]
+                y_train_fold, y_test_fold = y_train.iloc[train_index], y_train.iloc[test_index]
                 
                 best_model.fit(X_train_fold, y_train_fold)
 
