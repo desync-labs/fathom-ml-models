@@ -32,7 +32,20 @@ def get_price(db, model_name, pair, lags, data_type="hourly"):
         db.add(new_cache_record)
         db.commit()
     
-    timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+    timestamp = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
     print(f"{timestamp}\t[{model_name}]\t Cache updated: {price}")
     
     return price
+
+# Get all cached price records from the database
+def get_all_cached_price_records(db):
+    cache_prices = db.query(CachePrice).all()
+
+    cached_prices_dict = {}
+    for price in cache_prices:
+        cached_prices_dict[price.model_name] = {
+            "price": price.price,
+            "updated_at": price.updated_at
+        }
+
+    return cached_prices_dict

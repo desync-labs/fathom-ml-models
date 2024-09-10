@@ -74,6 +74,13 @@ docker build -t cache -f docker/Dockerfile.cache .
 docker run -d --name cache --link mlflow cache
 ```
 
+### Monitoring worker
+To run cache worker:
+```
+docker build -t monitoring -f docker/Dockerfile.monitoring .
+docker run -d --name monitoring --link mlflow monitoring
+```
+
 ### Portainer
 ```
 docker volume create portainer_data

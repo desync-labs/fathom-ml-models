@@ -1,6 +1,6 @@
 import sys
 import os
-from datetime import datetime
+from datetime import datetime, UTC
 
 from apscheduler.triggers.interval import IntervalTrigger
 from apscheduler.schedulers.blocking import BlockingScheduler
@@ -34,7 +34,7 @@ def scheduled_task():
             lags = model['lags']
             data_type = model['data_type']
 
-            timestamp = datetime.now().strftime("%Y-%m-%d %H:%M:%S")
+            timestamp = datetime.now(UTC).strftime("%Y-%m-%d %H:%M:%S")
             print(f"\n\n{timestamp}\t[{model_name}]\t Checking cache")
 
             get_price(session, model_name, pair, lags, data_type)
