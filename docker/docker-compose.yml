@@ -29,6 +29,13 @@ services:
       dockerfile: docker/Dockerfile.cache
     depends_on:
       - mlflow
+
+  monitoring:
+    build:
+      context: ..
+      dockerfile: docker/Dockerfile.monitoring
+    depends_on:
+      - mlflow
   
   models-xdc:
     build:
