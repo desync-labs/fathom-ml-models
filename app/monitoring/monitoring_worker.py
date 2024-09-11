@@ -1,6 +1,8 @@
 import sys
 import os
 from datetime import datetime, UTC
+import requests
+import json
 
 from apscheduler.triggers.interval import IntervalTrigger
 from apscheduler.schedulers.blocking import BlockingScheduler
@@ -13,7 +15,8 @@ from app.utils.misc import is_valid_number
 from app.utils.load_file import get_latest_run
 
 # Constants
-environment=os.getenv('ENVIRONMENT')
+ENVIRONMENT=os.getenv('ENVIRONMENT')
+SLACK_WEBHOOK_URL=os.getenv('SLACK_WEBHOOK_URL')
 CHECKING_INTERVAL_MINUTES = 10 # Running monitoring check-up every N minutes
 CACHE_PRICE_INTERVAL_MINUTES = 10 # If the cache price has not been updated for this many minutes, raise slack alert
 HOURLY_DATA_INTERVAL_HOURS = 2 # If latest hourly data is older than this many hours, raise slack alert
@@ -159,8 +162,22 @@ def checking_model_training():
 def slack_alert(service_name, message: str) -> None:
     print(f"[{service_name}]\t{message}")
     
-    if environment != "DEV":
-        pass # Slack alert
+    if ENVIRONMENT != "DEV":
+        # Create the payload with the message
+        payload = {
+            "text": f"[{ENVIRONMENT}] [{service_name}] {message}"
+        }
+        
+        # Send the POST request to the Slack webhook URL
+        response = requests.post(
+            SLACK_WEBHOOK_URL, 
+            data=json.dumps(payload),
+            headers={'Content-Type': 'application/json'}
+        )
+        
+        # Check if the request was successful
+        if response.status_code != 200:
+            print(f"Request to Slack returned an error {response.status_code}, the response is: {response.text}")
 
 def scheduled_task() -> None:
     checking_cache()

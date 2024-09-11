@@ -39,7 +39,7 @@ To run all services, you can use the same docker compose command as when running
 To run MLFlow:
 ```
 docker build -t mlflow -f docker/Dockerfile.mlflow .
-docker run -d --name mlflow -p 5555:5555 -v mlartifacts:/app/mlartifacts -v mlruns:/app/mlruns mlflow
+docker run -d --name mlflow -p 5555:5555 -v ./mlartifacts:/app/mlartifacts -v ./mlruns:/app/mlruns mlflow
 ```
 
 ### FastAPI server
