@@ -4,7 +4,7 @@ from fastapi import FastAPI
 from fastapi.middleware.cors import CORSMiddleware
 from sqlalchemy.orm import Session
 from app import models, database
-from app.routers import xdc_price, cgo_price
+from app.routers import xdc_price, cgo_price, vaults
 
 # Import env variables
 load_dotenv("./.env")
@@ -37,3 +37,4 @@ async def read_root():
 # Include routers
 app.include_router(xdc_price.router)
 app.include_router(cgo_price.router)
+app.include_router(vaults.router)

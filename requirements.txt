@@ -15,3 +15,5 @@ seaborn==0.13.2
 mlflow==2.14.2
 optuna==4.0.0
 joblib==1.4.2
+gql==3.5.0
+requests-toolbelt==1.0.0
